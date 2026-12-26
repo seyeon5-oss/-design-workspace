@@ -1,0 +1,183 @@
+// Google Gemini API 연결 (무료 키 사용 가능)
+// 키는 이 브라우저(localStorage)에만 저장되고, 코드·GitHub에는 올라가지 않는다.
+
+import type { SourceType, WorkspaceData } from "./types";
+
+const KEY_STORAGE = "rw-gemini-key";
+const MODEL_STORAGE = "rw-gemini-model";
+export const DEFAULT_MODEL = "gemini-3.8-flash";
+
+export const SOURCE_TYPE_LIST: SourceType[] = ["논문", "기사", "통계", "보고서", "인터뷰", "설문", "현장 조사", "공간 사례"];
+
+function safeGet(key: string): string {
+  try {
+    return localStorage.getItem(key) ?? "";
+  } catch {
+    return "";
+  }
+}
+
+function safeSet(key: string, value: string) {
+  try {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  } catch {
+    /* 저장 불가 환경은 무시 */
+  }
+}
+
+export function getApiKey(): string {
+  return safeGet(KEY_STORAGE);
+}
+
+export function setApiKey(value: string) {
+  safeSet(KEY_STORAGE, value.trim());
+}
+
+export function getModel(): string {
+  return safeGet(MODEL_STORAGE) || DEFAULT_MODEL;
+}
+
+export function setModel(value: string) {
+  safeSet(MODEL_STORAGE, value.trim() === DEFAULT_MODEL ? "" : value.trim());
+}
+
+export interface WebLink {
+  title: string;
+  url: string;
+}
+
+export interface AiReply {
+  text: string;
+  links: WebLink[];
+  searched: boolean;
+}
+
+interface GeminiPart {
+  text?: string;
+}
+
+interface GeminiResponse {
+  candidates?: {
+    content?: { parts?: GeminiPart[] };
+    groundingMetadata?: { groundingChunks?: { web?: { uri?: string; title?: string } }[] };
+  }[];
+  error?: { message?: string; status?: string; code?: number };
+}
+
+export class AiError extends Error {
+  constructor(message: string, public readonly status?: number) {
+    super(message);
+  }
+}
+
+function friendlyError(status: number, message: string): string {
+  if (status === 400 && /api key/i.test(message)) return "API 키가 올바르지 않아요. 키를 다시 확인해 주세요.";
+  if (status === 401 || status === 403) return "API 키를 쓸 수 없어요. 키를 다시 확인해 주세요.";
+  if (status === 404) return "모델 이름을 찾을 수 없어요. 설정에서 모델 이름을 확인해 주세요.";
+  if (status === 429) return "무료 사용 횟수를 잠깐 넘었어요. 1분쯤 뒤에 다시 눌러 주세요.";
+  if (status >= 500) return "구글 서버가 잠깐 바빠요. 잠시 뒤 다시 시도해 주세요.";
+  return message || "AI 요청에 실패했어요.";
+}
+
+async function callGemini(prompt: string, useSearch: boolean): Promise<AiReply> {
+  const key = getApiKey();
+  if (!key) throw new AiError("먼저 API 키를 넣어 주세요.");
+  const body: Record<string, unknown> = {
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+  };
+  if (useSearch) body.tools = [{ google_search: {} }];
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(getModel())}:generateContent`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify(body),
+    },
+  );
+  const json = (await response.json().catch(() => ({}))) as GeminiResponse;
+  if (!response.ok) throw new AiError(friendlyError(response.status, json.error?.message ?? ""), response.status);
+  const candidate = json.candidates?.[0];
+  const text = (candidate?.content?.parts ?? []).map((part) => part.text ?? "").join("").trim();
+  const links: WebLink[] = [];
+  for (const chunk of candidate?.groundingMetadata?.groundingChunks ?? []) {
+    if (chunk.web?.uri && !links.some((link) => link.url === chunk.web?.uri)) {
+      links.push({ title: chunk.web.title ?? chunk.web.uri, url: chunk.web.uri });
+    }
+  }
+  if (!text) throw new AiError("AI가 답을 만들지 못했어요. 질문을 조금 바꿔서 다시 해 주세요.");
+  return { text, links, searched: useSearch };
+}
+
+// 인터넷 검색을 먼저 시도하고, 무료 키에서 검색이 막히면 검색 없이 답한다.
+export async function ask(prompt: string, wantSearch: boolean): Promise<AiReply> {
+  if (!wantSearch) return callGemini(prompt, false);
+  try {
+    return await callGemini(prompt, true);
+  } catch (error) {
+    if (error instanceof AiError && (error.status === 400 || error.status === 403 || error.status === 429) && !/키/.test(error.message)) {
+      return callGemini(prompt, false);
+    }
+    throw error;
+  }
+}
+
+export function projectContext(data: WorkspaceData): string {
+  const lines: string[] = [];
+  if (data.candidates.length) lines.push(`사회문제 후보: ${data.candidates.map((item) => item.title).join(", ")}`);
+  if (data.questions.length) lines.push(`조사 질문: ${data.questions.map((item) => item.title).join(" / ")}`);
+  if (data.sources.length) lines.push(`이미 모은 자료: ${data.sources.slice(0, 15).map((item) => item.title).join(", ")}`);
+  return lines.length ? lines.join("\n") : "아직 입력한 내용이 없음";
+}
+
+export interface FoundSource {
+  title: string;
+  type: SourceType;
+  publisher: string;
+  publishedAt: string;
+  url: string;
+  summary: string;
+}
+
+export function findSourcesPrompt(topic: string, context: string): string {
+  return [
+    "너는 실내디자인 학과 졸업작품 리서치를 돕는 조수야.",
+    `주제: ${topic}`,
+    `학생의 현재 리서치 상황:\n${context}`,
+    "인터넷에서 이 주제의 근거가 될 실제 자료(통계, 기사, 보고서, 논문, 공간 사례)를 5개 찾아 줘.",
+    "실제로 있는 자료만 쓰고, 모르는 칸은 빈 문자열로 둬. 지어내지 마.",
+    "요약은 쉬운 한국어로 2문장 이내, 숫자가 있으면 숫자를 넣어 줘.",
+    "아래 JSON 배열만 출력해. 다른 말은 쓰지 마.",
+    '[{"title":"","type":"통계|기사|보고서|논문|공간 사례","publisher":"","publishedAt":"","url":"","summary":""}]',
+  ].join("\n");
+}
+
+export function parseFoundSources(reply: AiReply): FoundSource[] {
+  const match = reply.text.match(/\[[\s\S]*\]/);
+  if (!match) return [];
+  let raw: unknown;
+  try {
+    raw = JSON.parse(match[0]);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => !!item && typeof item === "object")
+    .map((item, index) => {
+      const text = (key: string) => (typeof item[key] === "string" ? (item[key] as string).trim() : "");
+      const type = SOURCE_TYPE_LIST.find((value) => value === text("type")) ?? "기사";
+      const url = /^https?:\/\//.test(text("url")) ? text("url") : reply.links[index]?.url ?? "";
+      return { title: text("title"), type, publisher: text("publisher"), publishedAt: text("publishedAt"), url, summary: text("summary") };
+    })
+    .filter((item) => item.title);
+}
+
+export function askPrompt(question: string, context: string): string {
+  return [
+    "너는 실내디자인 학과 졸업작품 리서치를 돕는 조수야.",
+    `학생의 현재 리서치 상황:\n${context}`,
+    `질문: ${question}`,
+    "쉬운 한국어로 짧게 답해 줘. 할 일 위주로, 5줄 이내. 확실하지 않은 사실은 확실하지 않다고 말해.",
+  ].join("\n");
+}
