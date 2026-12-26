@@ -1,8 +1,12 @@
 import {
   SCHEMA_VERSION,
   type BackupFile,
+  type DataType,
+  type DatasetOrigin,
   type Entity,
   type ProblemCandidate,
+  type QualitativeCodeCategory,
+  type QualitativeResponseType,
   type WorkspaceData,
 } from "./types";
 
@@ -30,6 +34,8 @@ export function defaultWorkspace(): WorkspaceData {
     evidence: [],
     claims: [],
     claimEvidenceLinks: [],
+    quantitativeDatasets: [],
+    qualitativeStudies: [],
   };
 }
 
@@ -78,11 +84,21 @@ function hasStrings(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
-export function validateWorkspace(value: unknown): WorkspaceData {
+function validateCurrentWorkspace(value: unknown): WorkspaceData {
   if (!isRecord(value) || value.schemaVersion !== SCHEMA_VERSION) {
     throw new Error(`지원하지 않는 데이터 스키마입니다. 현재 버전: ${SCHEMA_VERSION}`);
   }
-  const collections = ["criteria", "candidates", "questions", "sources", "evidence", "claims", "claimEvidenceLinks"];
+  const collections = [
+    "criteria",
+    "candidates",
+    "questions",
+    "sources",
+    "evidence",
+    "claims",
+    "claimEvidenceLinks",
+    "quantitativeDatasets",
+    "qualitativeStudies",
+  ];
   if (!collections.every((key) => hasEntities(value[key]))) {
     throw new Error("데이터 형식이 올바르지 않습니다. 필수 목록 또는 개체 ID를 확인해 주세요.");
   }
@@ -100,6 +116,10 @@ export function validateWorkspace(value: unknown): WorkspaceData {
   const verificationStatuses = ["unchecked", "checked", "limitations"];
   const claimTypes = ["fact", "interpretation", "hypothesis", "design"];
   const relations = ["support", "refute", "reference", "condition", "limitation"];
+  const dataTypes: DataType[] = ["number", "text", "date", "category"];
+  const datasetOrigins: DatasetOrigin[] = ["original", "processed"];
+  const codeCategories: QualitativeCodeCategory[] = ["behavior", "emotion", "need", "discomfort", "environment", "custom"];
+  const responseTypes: QualitativeResponseType[] = ["standard", "representative", "contradiction", "exception"];
   if (
     !data.criteria.every((criterion) => typeof criterion.name === "string" && Number.isFinite(criterion.weight) && criterion.weight >= 0) ||
     !data.candidates.every(
@@ -136,7 +156,8 @@ export function validateWorkspace(value: unknown): WorkspaceData {
       (evidence) =>
         typeof evidence.sourceId === "string" &&
         ["excerpt", "page", "value", "unit"].every((key) => typeof evidence[key as keyof typeof evidence] === "string") &&
-        hasStrings(evidence.questionIds),
+        hasStrings(evidence.questionIds) &&
+        (evidence.qualitativeResponseId === null || typeof evidence.qualitativeResponseId === "string"),
     ) ||
     !data.claims.every((claim) => typeof claim.text === "string" && claimTypes.includes(claim.type)) ||
     !data.claimEvidenceLinks.every(
@@ -145,6 +166,73 @@ export function validateWorkspace(value: unknown): WorkspaceData {
         typeof link.claimId === "string" &&
         relations.includes(link.relation) &&
         typeof link.rationale === "string",
+    ) ||
+    !data.quantitativeDatasets.every(
+      (dataset) =>
+        typeof dataset.name === "string" &&
+        (dataset.sourceId === null || typeof dataset.sourceId === "string") &&
+        datasetOrigins.includes(dataset.origin) &&
+        typeof dataset.year === "string" &&
+        typeof dataset.region === "string" &&
+        (dataset.sampleSize === null || (typeof dataset.sampleSize === "number" && Number.isFinite(dataset.sampleSize) && dataset.sampleSize >= 0)) &&
+        Array.isArray(dataset.variables) &&
+        dataset.variables.every(
+          (variable) =>
+            isEntity(variable) &&
+            typeof variable.name === "string" &&
+            dataTypes.includes(variable.dataType) &&
+            typeof variable.unit === "string",
+        ) &&
+        Array.isArray(dataset.rows) &&
+        dataset.rows.every((row) => isEntity(row) && isRecord(row.values)),
+    ) ||
+    !data.quantitativeDatasets.every((dataset) => {
+      const variableById = new Map(dataset.variables.map((variable) => [variable.id, variable]));
+      return dataset.rows.every((row) =>
+        Object.entries(row.values).every(([variableId, cell]) => {
+          const variable = variableById.get(variableId);
+          if (!variable || !(cell === null || typeof cell === "string" || (typeof cell === "number" && Number.isFinite(cell)))) return false;
+          return variable.dataType !== "number" || cell === null || typeof cell === "number";
+        }),
+      );
+    }) ||
+    !data.qualitativeStudies.every(
+      (study) =>
+        typeof study.title === "string" &&
+        (study.sourceId === null || typeof study.sourceId === "string") &&
+        Array.isArray(study.participants) &&
+        study.participants.every(
+          (participant) => isEntity(participant) && typeof participant.anonymousId === "string" && typeof participant.userType === "string",
+        ) &&
+        Array.isArray(study.prompts) &&
+        study.prompts.every((prompt) => isEntity(prompt) && typeof prompt.text === "string") &&
+        Array.isArray(study.codes) &&
+        study.codes.every(
+          (code) =>
+            isEntity(code) &&
+            typeof code.name === "string" &&
+            codeCategories.includes(code.category) &&
+            typeof code.definition === "string" &&
+            typeof code.criteria === "string" &&
+            hasStrings(code.keywords),
+        ) &&
+        Array.isArray(study.responses) &&
+        study.responses.every(
+          (response) =>
+            isEntity(response) &&
+            typeof response.participantId === "string" &&
+            typeof response.promptId === "string" &&
+            typeof response.text === "string" &&
+            responseTypes.includes(response.responseType),
+        ) &&
+        Array.isArray(study.annotations) &&
+        study.annotations.every(
+          (annotation) =>
+            isEntity(annotation) &&
+            typeof annotation.responseId === "string" &&
+            typeof annotation.excerpt === "string" &&
+            hasStrings(annotation.codeIds),
+        ),
     )
   ) {
     throw new Error("일부 필드의 데이터 형식이 올바르지 않습니다.");
@@ -153,16 +241,63 @@ export function validateWorkspace(value: unknown): WorkspaceData {
   const criterionIds = new Set(data.criteria.map((criterion) => criterion.id));
   const candidateIds = new Set(data.candidates.map((candidate) => candidate.id));
   const questionIds = new Set(data.questions.map((question) => question.id));
+  const sourceIds = new Set(data.sources.map((source) => source.id));
+  const qualitativeResponses = new Map(
+    data.qualitativeStudies.flatMap((study) => study.responses.map((response) => [response.id, study] as const)),
+  );
   const claimEvidencePairs = data.claimEvidenceLinks.map((link) => `${link.evidenceId}:${link.claimId}`);
+  const nestedEntities = [
+    ...data.quantitativeDatasets.flatMap((dataset) => [...dataset.variables, ...dataset.rows]),
+    ...data.qualitativeStudies.flatMap((study) => [
+      ...study.participants,
+      ...study.prompts,
+      ...study.codes,
+      ...study.responses,
+      ...study.annotations,
+    ]),
+  ];
   if (
+    new Set([...all, ...nestedEntities].map((entity) => entity.id)).size !== all.length + nestedEntities.length ||
     data.candidates.some((candidate) => Object.keys(candidate.scores).some((id) => !criterionIds.has(id))) ||
     data.candidates.some((candidate) => Object.keys(candidate.rationales).some((id) => !criterionIds.has(id))) ||
     data.questions.some((question) => question.topicIds.some((id) => !candidateIds.has(id))) ||
     data.sources.some((source) => source.questionIds.some((id) => !questionIds.has(id))) ||
+    data.quantitativeDatasets.some((dataset) => dataset.sourceId !== null && !sourceIds.has(dataset.sourceId)) ||
+    data.qualitativeStudies.some(
+      (study) =>
+        (study.sourceId !== null && !sourceIds.has(study.sourceId)) ||
+        new Set(study.participants.map((participant) => participant.anonymousId)).size !== study.participants.length ||
+        study.responses.some(
+          (response) =>
+            !study.participants.some((participant) => participant.id === response.participantId) ||
+            !study.prompts.some((prompt) => prompt.id === response.promptId),
+        ) ||
+        study.annotations.some(
+          (annotation) =>
+            !study.responses.some((response) => response.id === annotation.responseId) ||
+            annotation.codeIds.some((id) => !study.codes.some((code) => code.id === id)) ||
+            new Set(annotation.codeIds).size !== annotation.codeIds.length,
+        ),
+    ) ||
     data.evidence.some(
       (evidence) =>
         !data.sources.some((source) => source.id === evidence.sourceId) ||
-        evidence.questionIds.some((id) => !questionIds.has(id)),
+        evidence.questionIds.some((id) => !questionIds.has(id)) ||
+        (evidence.qualitativeResponseId !== null &&
+          (qualitativeResponses.get(evidence.qualitativeResponseId)?.sourceId !== evidence.sourceId ||
+            !qualitativeResponses.has(evidence.qualitativeResponseId))),
+    ) ||
+    data.quantitativeDatasets.some((dataset) => {
+      const variableIds = new Set(dataset.variables.map((variable) => variable.id));
+      return new Set(dataset.variables.map((variable) => variable.id)).size !== dataset.variables.length ||
+        dataset.rows.some((row) => Object.keys(row.values).some((id) => !variableIds.has(id)));
+    }) ||
+    data.qualitativeStudies.some(
+      (study) =>
+        new Set(study.codes.map((code) => code.id)).size !== study.codes.length ||
+        new Set(study.prompts.map((prompt) => prompt.id)).size !== study.prompts.length ||
+        new Set(study.responses.map((response) => response.id)).size !== study.responses.length ||
+        new Set(study.annotations.map((annotation) => annotation.id)).size !== study.annotations.length,
     ) ||
     data.claimEvidenceLinks.some(
       (link) => !data.evidence.some((evidence) => evidence.id === link.evidenceId) || !data.claims.some((claim) => claim.id === link.claimId),
@@ -174,13 +309,38 @@ export function validateWorkspace(value: unknown): WorkspaceData {
   return data;
 }
 
+export function migrateWorkspace(value: unknown): WorkspaceData {
+  if (!isRecord(value)) throw new Error("데이터 형식이 올바르지 않습니다.");
+  if (value.schemaVersion === 1) {
+    if (!Array.isArray(value.evidence)) {
+      throw new Error("데이터 형식이 올바르지 않습니다. 근거 목록을 확인해 주세요.");
+    }
+    const migrated = {
+      ...value,
+      schemaVersion: SCHEMA_VERSION,
+      evidence: value.evidence.map((evidence) =>
+        isRecord(evidence) ? { ...evidence, qualitativeResponseId: null } : evidence,
+      ),
+      quantitativeDatasets: [],
+      qualitativeStudies: [],
+    };
+    return validateCurrentWorkspace(migrated);
+  }
+  return validateCurrentWorkspace(value);
+}
+
+export function validateWorkspace(value: unknown): WorkspaceData {
+  return migrateWorkspace(value);
+}
+
 export function validateBackup(value: unknown): BackupFile {
   if (
     !isRecord(value) ||
     value.format !== "research-workspace" ||
-    value.schemaVersion !== SCHEMA_VERSION ||
+    ![1, SCHEMA_VERSION].includes(value.schemaVersion as number) ||
     typeof value.exportedAt !== "string" ||
-    !isRecord(value.data)
+    !isRecord(value.data) ||
+    value.data.schemaVersion !== value.schemaVersion
   ) {
     throw new Error(`백업 파일 형식 또는 스키마 버전이 올바르지 않습니다. 지원 버전: ${SCHEMA_VERSION}`);
   }
@@ -189,16 +349,39 @@ export function validateBackup(value: unknown): BackupFile {
 
 export function validateAndReadBackup(value: unknown): BackupFile {
   const backup = validateBackup(value);
-  return { ...backup, data: validateWorkspace(backup.data) };
+  return { ...backup, schemaVersion: SCHEMA_VERSION, data: migrateWorkspace(backup.data) };
+}
+
+export function removeQualitativeStudy(data: WorkspaceData, studyId: string): WorkspaceData {
+  const study = data.qualitativeStudies.find((item) => item.id === studyId);
+  if (!study) return data;
+  const responseIds = new Set(study.responses.map((response) => response.id));
+  const now = new Date().toISOString();
+  return {
+    ...data,
+    qualitativeStudies: data.qualitativeStudies.filter((item) => item.id !== studyId),
+    evidence: data.evidence.map((evidence) =>
+      evidence.qualitativeResponseId && responseIds.has(evidence.qualitativeResponseId)
+        ? { ...evidence, qualitativeResponseId: null, updatedAt: now }
+        : evidence,
+    ),
+  };
 }
 
 export function removeSource(data: WorkspaceData, sourceId: string): WorkspaceData {
   const removedEvidenceIds = new Set(data.evidence.filter((evidence) => evidence.sourceId === sourceId).map((item) => item.id));
+  const now = new Date().toISOString();
   return {
     ...data,
     sources: data.sources.filter((source) => source.id !== sourceId),
     evidence: data.evidence.filter((evidence) => evidence.sourceId !== sourceId),
     claimEvidenceLinks: data.claimEvidenceLinks.filter((link) => !removedEvidenceIds.has(link.evidenceId)),
+    quantitativeDatasets: data.quantitativeDatasets.map((dataset) =>
+      dataset.sourceId === sourceId ? { ...dataset, sourceId: null, updatedAt: now } : dataset,
+    ),
+    qualitativeStudies: data.qualitativeStudies.map((study) =>
+      study.sourceId === sourceId ? { ...study, sourceId: null, updatedAt: now } : study,
+    ),
   };
 }
 

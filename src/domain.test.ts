@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createEntity, defaultWorkspace, evaluateCandidate, removeCandidate, removeQuestion, removeSource, validateAndReadBackup } from "./domain";
+import { createEntity, defaultWorkspace, evaluateCandidate, removeCandidate, removeQuestion, removeSource, validateAndReadBackup, validateWorkspace } from "./domain";
 import type { Claim, ClaimEvidenceLink, Evidence, ProblemCandidate, ResearchQuestion, Source } from "./types";
 
 describe("research workspace domain", () => {
@@ -89,6 +89,7 @@ describe("research workspace domain", () => {
       value: "",
       unit: "",
       questionIds: [],
+      qualitativeResponseId: null,
     }) as Evidence;
     const claim = createEntity({ text: "주장", type: "fact" as const }) as Claim;
     const link = createEntity({
@@ -169,6 +170,7 @@ describe("research workspace domain", () => {
       value: "",
       unit: "",
       questionIds: [question.id],
+      qualitativeResponseId: null,
     }) as Evidence;
     evidence.updatedAt = "2020-01-01T00:00:00.000Z";
     workspace.questions.push(question);
@@ -193,16 +195,143 @@ describe("research workspace domain", () => {
         value: "",
         unit: "",
         questionIds: [],
+        qualitativeResponseId: null,
       }),
     );
 
     expect(() =>
       validateAndReadBackup({
         format: "research-workspace",
-        schemaVersion: 1,
+        schemaVersion: 2,
         exportedAt: new Date().toISOString(),
         data: workspace,
       }),
     ).toThrow(/참조 무결성/);
+  });
+
+  it("migrates a schema-v1 workspace without changing Phase 1 records or relationships", () => {
+    const workspace = defaultWorkspace();
+    const candidate = createEntity({
+      title: "후보", background: "", causes: "", affectedUsers: "", existingSolutions: "", limitations: "",
+      spatialPotential: "", feasibility: "", scores: {}, rationales: {},
+    }) as ProblemCandidate;
+    const question = createEntity({
+      title: "질문", topicIds: [candidate.id], hypothesis: "", verify: "", requiredMaterials: "", methods: "",
+      falsificationMaterials: "", status: "in-progress" as const, additionalResearch: "",
+    }) as ResearchQuestion;
+    const source = createEntity({
+      title: "원본",
+      type: "인터뷰" as const,
+      author: "",
+      publisher: "",
+      publishedAt: "",
+      url: "",
+      doi: "",
+      subject: "",
+      region: "",
+      studyPeriod: "",
+      sampleSize: "",
+      method: "",
+      summary: "",
+      verification: "unchecked" as const,
+      limitations: "",
+      questionIds: [question.id],
+    }) as Source;
+    const evidence = createEntity({
+      sourceId: source.id, excerpt: "발췌", page: "2", value: "", unit: "", questionIds: [question.id],
+    }) as Omit<Evidence, "qualitativeResponseId">;
+    const claim = createEntity({ text: "주장", type: "interpretation" as const }) as Claim;
+    const link = createEntity({
+      evidenceId: evidence.id, claimId: claim.id, relation: "support" as const, rationale: "근거 이유",
+    }) as ClaimEvidenceLink;
+    workspace.candidates.push(candidate);
+    workspace.questions.push(question);
+    workspace.sources.push(source);
+    workspace.evidence.push(evidence as Evidence);
+    workspace.claims.push(claim);
+    workspace.claimEvidenceLinks.push(link);
+    const { quantitativeDatasets: _quantitativeDatasets, qualitativeStudies: _qualitativeStudies, ...phaseOne } = workspace;
+    const legacy = {
+      ...phaseOne,
+      schemaVersion: 1,
+      evidence: phaseOne.evidence.map(({ qualitativeResponseId: _responseId, ...item }) => item),
+    };
+
+    const migrated = validateWorkspace(legacy);
+    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.candidates).toEqual(workspace.candidates);
+    expect(migrated.questions).toEqual(workspace.questions);
+    expect(migrated.sources).toEqual(workspace.sources);
+    expect(migrated.evidence[0]).toMatchObject({ id: evidence.id, sourceId: source.id, questionIds: [question.id], qualitativeResponseId: null });
+    expect(migrated.claims).toEqual(workspace.claims);
+    expect(migrated.claimEvidenceLinks).toEqual(workspace.claimEvidenceLinks);
+    expect(migrated.quantitativeDatasets).toEqual([]);
+    expect(migrated.qualitativeStudies).toEqual([]);
+  });
+
+  it("accepts and upgrades a schema-v1 JSON backup", () => {
+    const workspace = defaultWorkspace();
+    const question = createEntity({
+      title: "질문",
+      topicIds: [],
+      hypothesis: "",
+      verify: "",
+      requiredMaterials: "",
+      methods: "",
+      falsificationMaterials: "",
+      status: "in-progress" as const,
+      additionalResearch: "",
+    }) as ResearchQuestion;
+    const source = createEntity({
+      title: "원본",
+      type: "인터뷰" as const,
+      author: "",
+      publisher: "",
+      publishedAt: "",
+      url: "",
+      doi: "",
+      subject: "",
+      region: "",
+      studyPeriod: "",
+      sampleSize: "",
+      method: "",
+      summary: "",
+      verification: "unchecked" as const,
+      limitations: "",
+      questionIds: [question.id],
+    }) as Source;
+    const evidence = createEntity({
+      sourceId: source.id,
+      excerpt: "기존 근거",
+      page: "3",
+      value: "",
+      unit: "",
+      questionIds: [question.id],
+    }) as Omit<Evidence, "qualitativeResponseId">;
+    workspace.questions.push(question);
+    workspace.sources.push(source);
+    workspace.evidence.push(evidence as Evidence);
+    const { quantitativeDatasets: _quantitativeDatasets, qualitativeStudies: _qualitativeStudies, ...phaseOne } = workspace;
+    const backup = validateAndReadBackup({
+      format: "research-workspace",
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      data: {
+        ...phaseOne,
+        schemaVersion: 1,
+        evidence: phaseOne.evidence.map(({ qualitativeResponseId: _responseId, ...item }) => item),
+      },
+    });
+    expect(backup.schemaVersion).toBe(2);
+    expect(backup.data.schemaVersion).toBe(2);
+    expect(backup.data.criteria).toEqual(workspace.criteria);
+    expect(backup.data.questions).toEqual(workspace.questions);
+    expect(backup.data.sources).toEqual(workspace.sources);
+    expect(backup.data.evidence[0]).toMatchObject({
+      id: evidence.id,
+      sourceId: source.id,
+      questionIds: [question.id],
+      qualitativeResponseId: null,
+    });
   });
 });
