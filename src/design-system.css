@@ -412,3 +412,7 @@ button.stage-title:hover { background: var(--color-primary-soft, #eaf0fe); }
 .ai-fill-questions legend { font-weight: 600; font-size: 13px; margin-bottom: 4px; }
 .ai-fill-questions label { display: flex; gap: 8px; align-items: flex-start; }
 .ai-fill-questions input { width: auto; margin-top: 3px; }
+.ai-entry-row { display: flex; justify-content: flex-end; margin: 0 0 12px; }
+.ai-bad { color: #b4471f; font-weight: 700; }
+.ai-value { font-style: normal; margin-left: auto; background: #eef3ff; color: var(--color-primary-strong, #3e5fcf); border-radius: 999px; padding: 1px 10px; font-weight: 700; }
+.ai-q-step span.ai-ok, .ai-q-step span.ai-bad { width: auto; height: auto; background: none; border-radius: 0; display: inline; }

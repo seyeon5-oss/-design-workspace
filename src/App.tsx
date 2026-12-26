@@ -21,6 +21,7 @@ import QualitativePage from "./QualitativePage";
 import AiAssistant from "./AiAssistant";
 import AiQuestions from "./AiQuestions";
 import AiSourceFill from "./AiSourceFill";
+import AiEvidence from "./AiEvidence";
 import { getApiKey, reviewClaim, reviewSource, scoreCandidate, sourceReviewText, type ClaimReview } from "./ai";
 import { loadWorkspace, saveWorkspace } from "./storage";
 import HomePage, { GlobalSearch, GlossaryList, StepNav, TaskGuide } from "./HomePage";
@@ -1076,6 +1077,7 @@ function EvidencePage({
   navigateToQualResponse: (responseId: string) => void;
 }) {
   const [evidenceEditor, setEvidenceEditor] = useState(false);
+  const [aiEvidenceOpen, setAiEvidenceOpen] = useState(false);
   const [claimEditor, setClaimEditor] = useState(false);
   const [linkEditor, setLinkEditor] = useState(false);
   const [editingEvidenceId, setEditingEvidenceId] = useState<string | null>(null);
@@ -1148,6 +1150,8 @@ function EvidencePage({
         <div><span>근거가 연결되지 않은 주장</span><strong>{data.claims.filter((claim) => !data.claimEvidenceLinks.some((link) => link.claimId === claim.id)).length}</strong></div>
         <div className="summary-note">검토되지 않은 내용은 사실로 표시하지 않습니다.</div>
       </div>
+      {!isExample && <div className="ai-entry-row"><button className="button ai-open" onClick={() => setAiEvidenceOpen(!aiEvidenceOpen)}>✨ AI로 근거 뽑기</button></div>}
+      {aiEvidenceOpen && !isExample && <AiEvidence data={data} onClose={() => setAiEvidenceOpen(false)} onAdd={(items) => updateData((current) => ({ ...current, evidence: [...current.evidence, ...items] }))} />}
       {evidenceEditor && <EvidenceEditor key={editingEvidenceId ?? "new-evidence"} initial={evidenceDraft} sources={data.sources} questions={data.questions} onSave={saveEvidence} onCancel={() => { setEvidenceEditor(false); setEditingEvidenceId(null); }} />}
       {claimEditor && <ClaimEditor key={editingClaimId ?? "new-claim"} initial={claimDraft} onSave={saveClaim} onCancel={() => { setClaimEditor(false); setEditingClaimId(null); }} />}
       {linkEditor && <LinkEditor key={editingLinkId ?? "new-link"} initial={linkDraft} evidence={data.evidence} claims={data.claims} onSave={(link) => {

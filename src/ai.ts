@@ -546,3 +546,67 @@ export async function extractSource(text: string, url: string, questions: string
     keyNumbers: Array.isArray(raw.keyNumbers) ? raw.keyNumbers.map(str).filter(Boolean).slice(0, 3) : [],
   };
 }
+
+export interface DraftEvidence {
+  excerpt: string;
+  value: string;
+  unit: string;
+  page: string;
+  questionIndexes: number[];
+  why: string;
+  exact: boolean;
+}
+
+function squash(value: string): string {
+  return value.replace(/\s+/g, "").replace(/[“”"'‘’]/g, "");
+}
+
+// 원문(또는 학생 요약)에서 근거 문장을 그대로 뽑는다. 원문에 없는 문장은 exact=false로 표시.
+export async function extractEvidence(text: string, sourceTitle: string, questions: string[]): Promise<DraftEvidence[]> {
+  const body = text.length > 20000 ? `${text.slice(0, 20000)}\n…(뒤 생략)` : text;
+  const prompt = [
+    "너는 실내디자인 졸업작품 리서치를 돕는 꼼꼼하고 비판적인 조교야.",
+    `자료: ${sourceTitle}`,
+    "아래 원문에서 졸업작품의 근거로 쓸 만한 문장을 최대 5개 골라.",
+    "- excerpt는 원문 문장을 한 글자도 바꾸지 말고 그대로 복사해. 요약하거나 고쳐 쓰지 마.",
+    "- 숫자가 있으면 value(숫자만)와 unit(%, 명, 개소 등)에 나눠 적어. 없으면 빈칸.",
+    "- page는 원문에 쪽수가 보일 때만. 없으면 빈칸.",
+    "- why에는 이 문장이 왜 근거가 되는지, 또는 근거로 약한 점을 한 문장으로 비판적으로.",
+    questions.length ? `- questionIndexes에는 관련 있는 조사 질문 번호(1부터). 관련 없으면 빈 배열.\n조사 질문: ${questions.map((question, index) => `${index + 1}. ${question}`).join(" / ")}` : "- questionIndexes는 빈 배열.",
+    "",
+    "[원문]",
+    body,
+    "",
+    "아래 JSON 배열만 출력해.",
+    '[{"excerpt":"","value":"","unit":"","page":"","questionIndexes":[],"why":""}]',
+  ].join("\n");
+  const reply = await ask(prompt, false, 0.1);
+  const match = reply.text.match(/\[[\s\S]*\]/);
+  const fail = () => new AiError("AI가 근거를 정리하지 못했어요. 다시 눌러 주세요.");
+  if (!match) throw fail();
+  let raw: unknown;
+  try {
+    raw = JSON.parse(match[0]);
+  } catch {
+    throw fail();
+  }
+  if (!Array.isArray(raw)) throw fail();
+  const whole = squash(text);
+  const list = raw
+    .filter((item): item is Record<string, unknown> => !!item && typeof item === "object")
+    .map((item) => {
+      const excerpt = str(item.excerpt);
+      return {
+        excerpt,
+        value: str(item.value),
+        unit: str(item.unit),
+        page: str(item.page),
+        questionIndexes: Array.isArray(item.questionIndexes) ? item.questionIndexes.map(Number).filter((value) => Number.isInteger(value) && value >= 1 && value <= questions.length) : [],
+        why: str(item.why),
+        exact: !!excerpt && whole.includes(squash(excerpt)),
+      };
+    })
+    .filter((item) => item.excerpt);
+  if (!list.length) throw fail();
+  return list;
+}
