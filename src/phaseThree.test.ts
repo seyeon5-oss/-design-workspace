@@ -171,7 +171,7 @@ describe("Phase 3-1 domain", () => {
       logicReviews: _reviews, counterarguments: _counterarguments, claimRevisions: _revisions, ...phaseTwo } = current;
     const schemaV3 = { ...phaseTwo, schemaVersion: 3 };
     const migrated = validateWorkspace(schemaV3);
-    expect(migrated.schemaVersion).toBe(4);
+    expect(migrated.schemaVersion).toBe(5);
     expect(migrated.sources).toEqual([source]);
     expect(migrated.evidence).toEqual([evidence]);
     expect(migrated.argumentMaps).toEqual([]);
@@ -181,7 +181,7 @@ describe("Phase 3-1 domain", () => {
       exportedAt: new Date().toISOString(),
       data: schemaV3,
     });
-    expect(restored.schemaVersion).toBe(4);
+    expect(restored.schemaVersion).toBe(5);
     expect(restored.data.evidence).toEqual([evidence]);
   });
 
@@ -199,7 +199,7 @@ describe("Phase 3-1 domain", () => {
     }));
     const backup = validateAndReadBackup({
       format: "research-workspace",
-      schemaVersion: 4,
+      schemaVersion: 5,
       exportedAt: new Date().toISOString(),
       data,
     });

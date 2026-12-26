@@ -57,6 +57,20 @@ export function defaultWorkspace(): WorkspaceData {
     logicReviews: [],
     counterarguments: [],
     claimRevisions: [],
+    finalProblemDefinitions: [],
+    problemAlternatives: [],
+    problemComparisonCriteria: [],
+    problemDefinitionRevisions: [],
+    designStrategies: [],
+    strategyCriteria: [],
+    strategyScores: [],
+    briefRequirements: [],
+    researchSyntheses: [],
+    synthesisLinks: [],
+    researchReports: [],
+    reportSections: [],
+    reportAttachments: [],
+    reportVersions: [],
   };
 }
 
@@ -105,6 +119,10 @@ function hasStrings(value: unknown): value is string[] {
   return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
+function hasUniqueStrings(value: unknown): value is string[] {
+  return hasStrings(value) && new Set(value).size === value.length;
+}
+
 function validateCurrentWorkspace(value: unknown): WorkspaceData {
   if (!isRecord(value) || value.schemaVersion !== SCHEMA_VERSION) {
     throw new Error(`지원하지 않는 데이터 스키마입니다. 현재 버전: ${SCHEMA_VERSION}`);
@@ -137,6 +155,20 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
     "logicReviews",
     "counterarguments",
     "claimRevisions",
+    "finalProblemDefinitions",
+    "problemAlternatives",
+    "problemComparisonCriteria",
+    "problemDefinitionRevisions",
+    "designStrategies",
+    "strategyCriteria",
+    "strategyScores",
+    "briefRequirements",
+    "researchSyntheses",
+    "synthesisLinks",
+    "researchReports",
+    "reportSections",
+    "reportAttachments",
+    "reportVersions",
   ];
   if (!collections.every((key) => hasEntities(value[key]))) {
     throw new Error("데이터 형식이 올바르지 않습니다. 필수 목록 또는 개체 ID를 확인해 주세요.");
@@ -173,6 +205,13 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
   const counterargumentStatuses = ["unreviewed", "in-review", "reviewed", "needs-verification"];
   const counterargumentImpacts = ["unknown", "low", "moderate", "high"];
   const revisionDispositions = ["maintained", "modified", "suspended", "withdrawn"];
+  const finalProblemStatuses = ["draft", "under-review", "selected", "revisit"];
+  const alternativeStatuses = ["proposed", "selected", "rejected"];
+  const strategyStatuses = ["proposed", "selected", "rejected"];
+  const requirementPriorities = ["must", "should", "could"];
+  const requirementStatuses = ["draft", "accepted", "deferred"];
+  const synthesisKinds = ["claim", "evidence", "insight", "spatial-opportunity", "problem-alternative", "design-strategy", "counterargument"];
+  const synthesisRelations = ["supports", "contradicts", "qualifies", "derives-from", "addresses"];
   if (
     !data.criteria.every((criterion) => typeof criterion.name === "string" && Number.isFinite(criterion.weight) && criterion.weight >= 0) ||
     !data.candidates.every(
@@ -437,6 +476,123 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
         typeof revision.claimText === "string" &&
         revisionDispositions.includes(revision.disposition) &&
         typeof revision.rationale === "string",
+    ) ||
+    !data.finalProblemDefinitions.every(
+      (item) =>
+        typeof item.title === "string" &&
+        typeof item.statement === "string" &&
+        typeof item.scope === "string" &&
+        finalProblemStatuses.includes(item.status) &&
+        (item.selectedAlternativeId === null || typeof item.selectedAlternativeId === "string"),
+    ) ||
+    !data.problemAlternatives.every(
+      (item) =>
+        typeof item.definitionId === "string" &&
+        typeof item.title === "string" &&
+        typeof item.statement === "string" &&
+        typeof item.rationale === "string" &&
+        alternativeStatuses.includes(item.status) &&
+        hasUniqueStrings(item.candidateIds) &&
+        hasUniqueStrings(item.evidenceIds) &&
+        hasUniqueStrings(item.counterargumentIds) &&
+        isRecord(item.comparisonScores) &&
+        Object.values(item.comparisonScores).every((score) =>
+          score === null || (typeof score === "number" && Number.isFinite(score) && score >= 1 && score <= 5),
+        ),
+    ) ||
+    !data.problemComparisonCriteria.every(
+      (item) => typeof item.name === "string" && Number.isFinite(item.weight) && item.weight >= 0,
+    ) ||
+    !data.problemDefinitionRevisions.every(
+      (item) =>
+        typeof item.definitionId === "string" &&
+        Number.isSafeInteger(item.version) &&
+        item.version > 0 &&
+        typeof item.reason === "string" &&
+        typeof item.snapshot === "string",
+    ) ||
+    !data.designStrategies.every(
+      (item) =>
+        typeof item.title === "string" &&
+        typeof item.statement === "string" &&
+        strategyStatuses.includes(item.status) &&
+        (item.problemAlternativeId === null || typeof item.problemAlternativeId === "string") &&
+        hasUniqueStrings(item.evidenceIds) &&
+        hasUniqueStrings(item.counterargumentIds),
+    ) ||
+    !data.strategyCriteria.every(
+      (item) =>
+        typeof item.name === "string" &&
+        Number.isFinite(item.weight) &&
+        item.weight >= 0 &&
+        typeof item.requiredEvidence === "boolean",
+    ) ||
+    !data.strategyScores.every(
+      (item) =>
+        typeof item.strategyId === "string" &&
+        typeof item.criterionId === "string" &&
+        (item.score === null || (typeof item.score === "number" && Number.isFinite(item.score) && item.score >= 1 && item.score <= 5)) &&
+        typeof item.rationale === "string" &&
+        hasUniqueStrings(item.evidenceIds),
+    ) ||
+    !data.briefRequirements.every(
+      (item) =>
+        typeof item.code === "string" &&
+        typeof item.title === "string" &&
+        typeof item.description === "string" &&
+        requirementPriorities.includes(item.priority) &&
+        requirementStatuses.includes(item.status) &&
+        hasUniqueStrings(item.strategyIds) &&
+        hasUniqueStrings(item.insightIds) &&
+        hasUniqueStrings(item.evidenceIds) &&
+        hasUniqueStrings(item.questionIds) &&
+        hasUniqueStrings(item.counterargumentIds),
+    ) ||
+    !data.researchSyntheses.every((item) => typeof item.title === "string") ||
+    !data.synthesisLinks.every(
+      (item) =>
+        typeof item.synthesisId === "string" &&
+        synthesisKinds.includes(item.sourceKind) &&
+        typeof item.sourceId === "string" &&
+        synthesisRelations.includes(item.relation) &&
+        hasUniqueStrings(item.questionIds) &&
+        hasUniqueStrings(item.requirementIds) &&
+        typeof item.rationale === "string",
+    ) ||
+    !data.researchReports.every(
+      (item) =>
+        typeof item.title === "string" &&
+        (item.synthesisId === null || typeof item.synthesisId === "string") &&
+        hasUniqueStrings(item.sourceIds),
+    ) ||
+    !data.reportSections.every(
+      (item) =>
+        typeof item.reportId === "string" &&
+        typeof item.title === "string" &&
+        typeof item.body === "string" &&
+        Number.isSafeInteger(item.order) &&
+        item.order >= 0 &&
+        hasUniqueStrings(item.sourceIds) &&
+        hasUniqueStrings(item.requirementIds) &&
+        hasUniqueStrings(item.synthesisLinkIds) &&
+        hasUniqueStrings(item.attachmentIds),
+    ) ||
+    !data.reportAttachments.every(
+      (item) =>
+        typeof item.reportId === "string" &&
+        typeof item.fileName === "string" &&
+        typeof item.mediaType === "string" &&
+        Number.isSafeInteger(item.sizeBytes) &&
+        item.sizeBytes >= 0 &&
+        typeof item.dataUrl === "string" &&
+        item.dataUrl.startsWith(`data:${item.mediaType};base64,`),
+    ) ||
+    !data.reportVersions.every(
+      (item) =>
+        typeof item.reportId === "string" &&
+        Number.isSafeInteger(item.version) &&
+        item.version > 0 &&
+        typeof item.snapshot === "string",
     )
   ) {
     throw new Error("일부 필드의 데이터 형식이 올바르지 않습니다.");
@@ -458,6 +614,16 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
   const argumentMapIds = new Set(data.argumentMaps.map((item) => item.id));
   const argumentMapNodeIds = new Set(data.argumentMapNodes.map((item) => item.id));
   const counterargumentIds = new Set(data.counterarguments.map((item) => item.id));
+  const finalProblemIds = new Set(data.finalProblemDefinitions.map((item) => item.id));
+  const problemAlternativeIds = new Set(data.problemAlternatives.map((item) => item.id));
+  const problemCriterionIds = new Set(data.problemComparisonCriteria.map((item) => item.id));
+  const designStrategyIds = new Set(data.designStrategies.map((item) => item.id));
+  const strategyCriterionIds = new Set(data.strategyCriteria.map((item) => item.id));
+  const requirementIds = new Set(data.briefRequirements.map((item) => item.id));
+  const synthesisIds = new Set(data.researchSyntheses.map((item) => item.id));
+  const synthesisLinkIds = new Set(data.synthesisLinks.map((item) => item.id));
+  const reportIds = new Set(data.researchReports.map((item) => item.id));
+  const reportAttachmentIds = new Set(data.reportAttachments.map((item) => item.id));
   const qualitativeResponses = new Map(
     data.qualitativeStudies.flatMap((study) => study.responses.map((response) => [response.id, study] as const)),
   );
@@ -625,7 +791,82 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
     data.claimEvidenceLinks.some(
       (link) => !data.evidence.some((evidence) => evidence.id === link.evidenceId) || !data.claims.some((claim) => claim.id === link.claimId),
     ) ||
-    new Set(claimEvidencePairs).size !== claimEvidencePairs.length
+    new Set(claimEvidencePairs).size !== claimEvidencePairs.length ||
+    data.finalProblemDefinitions.some((item) =>
+      (item.selectedAlternativeId !== null &&
+        (!problemAlternativeIds.has(item.selectedAlternativeId) ||
+          !data.problemAlternatives.some((alternative) => alternative.id === item.selectedAlternativeId && alternative.definitionId === item.id))) ||
+      data.problemAlternatives.filter((alternative) => alternative.definitionId === item.id && alternative.status === "selected").length > 1 ||
+      (item.selectedAlternativeId !== null &&
+        !data.problemAlternatives.some((alternative) => alternative.id === item.selectedAlternativeId && alternative.status === "selected")),
+    ) ||
+    data.problemAlternatives.some(
+      (item) =>
+        !finalProblemIds.has(item.definitionId) ||
+        item.candidateIds.some((id) => !candidateIds.has(id)) ||
+        item.evidenceIds.some((id) => !evidenceIds.has(id)) ||
+        item.counterargumentIds.some((id) => !counterargumentIds.has(id)) ||
+        Object.keys(item.comparisonScores).some((id) => !problemCriterionIds.has(id)) ||
+        Object.values(item.comparisonScores).some((score) => score !== null && (score < 1 || score > 5)),
+    ) ||
+    new Set(data.problemComparisonCriteria.map((item) => item.name.trim().toLocaleLowerCase())).size !== data.problemComparisonCriteria.length ||
+    data.problemDefinitionRevisions.some((item) => !finalProblemIds.has(item.definitionId)) ||
+    new Set(data.problemDefinitionRevisions.map((item) => `${item.definitionId}:${item.version}`)).size !== data.problemDefinitionRevisions.length ||
+    data.designStrategies.some(
+      (item) =>
+        (item.problemAlternativeId !== null && !problemAlternativeIds.has(item.problemAlternativeId)) ||
+        item.evidenceIds.some((id) => !evidenceIds.has(id)) ||
+        item.counterargumentIds.some((id) => !counterargumentIds.has(id)),
+    ) ||
+    new Set(data.strategyCriteria.map((item) => item.name.trim().toLocaleLowerCase())).size !== data.strategyCriteria.length ||
+    data.strategyScores.some(
+      (item) =>
+        !designStrategyIds.has(item.strategyId) ||
+        !strategyCriterionIds.has(item.criterionId) ||
+        item.evidenceIds.some((id) => !evidenceIds.has(id)),
+    ) ||
+    new Set(data.strategyScores.map((item) => `${item.strategyId}:${item.criterionId}`)).size !== data.strategyScores.length ||
+    new Set(data.briefRequirements.map((item) => item.code.trim().toLocaleLowerCase())).size !== data.briefRequirements.length ||
+    data.briefRequirements.some(
+      (item) =>
+        !item.code.trim() ||
+        item.strategyIds.some((id) => !designStrategyIds.has(id)) ||
+        item.insightIds.some((id) => !insightIds.has(id)) ||
+        item.evidenceIds.some((id) => !evidenceIds.has(id)) ||
+        item.questionIds.some((id) => !questionIds.has(id)) ||
+        item.counterargumentIds.some((id) => !counterargumentIds.has(id)),
+    ) ||
+    data.synthesisLinks.some(
+      (item) =>
+        !synthesisIds.has(item.synthesisId) ||
+        item.questionIds.some((id) => !questionIds.has(id)) ||
+        item.requirementIds.some((id) => !requirementIds.has(id)) ||
+        (item.sourceKind === "claim" && !data.claims.some((source) => source.id === item.sourceId)) ||
+        (item.sourceKind === "evidence" && !evidenceIds.has(item.sourceId)) ||
+        (item.sourceKind === "insight" && !insightIds.has(item.sourceId)) ||
+        (item.sourceKind === "spatial-opportunity" && !data.spatialOpportunities.some((source) => source.id === item.sourceId)) ||
+        (item.sourceKind === "problem-alternative" && !problemAlternativeIds.has(item.sourceId)) ||
+        (item.sourceKind === "design-strategy" && !designStrategyIds.has(item.sourceId)) ||
+        (item.sourceKind === "counterargument" && !counterargumentIds.has(item.sourceId)),
+    ) ||
+    data.researchReports.some(
+      (item) =>
+        (item.synthesisId !== null && !synthesisIds.has(item.synthesisId)) ||
+        item.sourceIds.some((id) => !sourceIds.has(id)),
+    ) ||
+    data.reportSections.some(
+      (item) =>
+        !reportIds.has(item.reportId) ||
+        item.sourceIds.some((id) => !sourceIds.has(id)) ||
+        item.requirementIds.some((id) => !requirementIds.has(id)) ||
+        item.synthesisLinkIds.some((id) => !synthesisLinkIds.has(id)) ||
+        item.attachmentIds.some((id) => !reportAttachmentIds.has(id)) ||
+        data.reportAttachments.some((attachment) => item.attachmentIds.includes(attachment.id) && attachment.reportId !== item.reportId),
+    ) ||
+    new Set(data.reportSections.map((item) => `${item.reportId}:${item.order}`)).size !== data.reportSections.length ||
+    data.reportAttachments.some((item) => !reportIds.has(item.reportId)) ||
+    data.reportVersions.some((item) => !reportIds.has(item.reportId)) ||
+    new Set(data.reportVersions.map((item) => `${item.reportId}:${item.version}`)).size !== data.reportVersions.length
   ) {
     throw new Error("연결된 자료를 찾을 수 없어 참조 무결성 검증에 실패했습니다.");
   }
@@ -647,7 +888,7 @@ export function migrateWorkspace(value: unknown): WorkspaceData {
       qualitativeStudies: [],
     };
   }
-  if (!isRecord(value) || ![1, 2, 3, SCHEMA_VERSION].includes(value.schemaVersion as number)) {
+  if (!isRecord(value) || ![1, 2, 3, 4, SCHEMA_VERSION].includes(value.schemaVersion as number)) {
     throw new Error(`지원하지 않는 데이터 스키마입니다. 현재 버전: ${SCHEMA_VERSION}`);
   }
   const analysisCollections = [
@@ -669,6 +910,20 @@ export function migrateWorkspace(value: unknown): WorkspaceData {
     "logicReviews",
     "counterarguments",
     "claimRevisions",
+    "finalProblemDefinitions",
+    "problemAlternatives",
+    "problemComparisonCriteria",
+    "problemDefinitionRevisions",
+    "designStrategies",
+    "strategyCriteria",
+    "strategyScores",
+    "briefRequirements",
+    "researchSyntheses",
+    "synthesisLinks",
+    "researchReports",
+    "reportSections",
+    "reportAttachments",
+    "reportVersions",
   ];
   const migrated = {
     ...value,
@@ -686,7 +941,7 @@ export function validateBackup(value: unknown): BackupFile {
   if (
     !isRecord(value) ||
     value.format !== "research-workspace" ||
-    ![1, 2, 3, SCHEMA_VERSION].includes(value.schemaVersion as number) ||
+    ![1, 2, 3, 4, SCHEMA_VERSION].includes(value.schemaVersion as number) ||
     typeof value.exportedAt !== "string" ||
     !isRecord(value.data) ||
     value.data.schemaVersion !== value.schemaVersion
@@ -739,6 +994,38 @@ export function removeSource(data: WorkspaceData, sourceId: string): WorkspaceDa
       const opposingEvidenceIds = item.opposingEvidenceIds.filter((id) => !removedEvidenceIds.has(id));
       return opposingEvidenceIds.length === item.opposingEvidenceIds.length ? item : { ...item, opposingEvidenceIds, updatedAt: now };
     }),
+    problemAlternatives: data.problemAlternatives.map((item) => {
+      const evidenceIds = item.evidenceIds.filter((id) => !removedEvidenceIds.has(id));
+      return evidenceIds.length === item.evidenceIds.length ? item : { ...item, evidenceIds, updatedAt: now };
+    }),
+    designStrategies: data.designStrategies.map((item) => {
+      const evidenceIds = item.evidenceIds.filter((id) => !removedEvidenceIds.has(id));
+      return evidenceIds.length === item.evidenceIds.length ? item : { ...item, evidenceIds, updatedAt: now };
+    }),
+    strategyScores: data.strategyScores.map((item) => {
+      const evidenceIds = item.evidenceIds.filter((id) => !removedEvidenceIds.has(id));
+      return evidenceIds.length === item.evidenceIds.length ? item : { ...item, evidenceIds, updatedAt: now };
+    }),
+    briefRequirements: data.briefRequirements.map((item) => {
+      const evidenceIds = item.evidenceIds.filter((id) => !removedEvidenceIds.has(id));
+      return evidenceIds.length === item.evidenceIds.length ? item : { ...item, evidenceIds, updatedAt: now };
+    }),
+    synthesisLinks: data.synthesisLinks.filter((item) =>
+      item.sourceKind !== "evidence" || !removedEvidenceIds.has(item.sourceId),
+    ),
+    researchReports: data.researchReports.map((item) => {
+      const sourceIds = item.sourceIds.filter((id) => id !== sourceId);
+      return sourceIds.length === item.sourceIds.length ? item : { ...item, sourceIds, updatedAt: now };
+    }),
+    reportSections: data.reportSections.map((item) => {
+      const sourceIds = item.sourceIds.filter((id) => id !== sourceId);
+      const synthesisLinkIds = item.synthesisLinkIds.filter((id) =>
+        !data.synthesisLinks.some((link) => link.id === id && link.sourceKind === "evidence" && removedEvidenceIds.has(link.sourceId)),
+      );
+      return sourceIds.length === item.sourceIds.length && synthesisLinkIds.length === item.synthesisLinkIds.length
+        ? item
+        : { ...item, sourceIds, synthesisLinkIds, updatedAt: now };
+    }),
     caseStudies: data.caseStudies.map((item) => {
       const sourceIds = item.sourceIds.filter((id) => id !== sourceId);
       const evidenceIds = item.evidenceIds.filter((id) => !removedEvidenceIds.has(id));
@@ -765,6 +1052,9 @@ export function removeSource(data: WorkspaceData, sourceId: string): WorkspaceDa
 
 export function removeEvidence(data: WorkspaceData, evidenceId: string): WorkspaceData {
   const now = new Date().toISOString();
+  const removedSynthesisLinkIds = new Set(
+    data.synthesisLinks.filter((item) => item.sourceKind === "evidence" && item.sourceId === evidenceId).map((item) => item.id),
+  );
   return {
     ...data,
     evidence: data.evidence.filter((evidence) => evidence.id !== evidenceId),
@@ -797,6 +1087,32 @@ export function removeEvidence(data: WorkspaceData, evidenceId: string): Workspa
     counterarguments: data.counterarguments.map((item) =>
       item.opposingEvidenceIds.includes(evidenceId)
         ? { ...item, opposingEvidenceIds: item.opposingEvidenceIds.filter((id) => id !== evidenceId), updatedAt: now }
+        : item,
+    ),
+    problemAlternatives: data.problemAlternatives.map((item) =>
+      item.evidenceIds.includes(evidenceId)
+        ? { ...item, evidenceIds: item.evidenceIds.filter((id) => id !== evidenceId), updatedAt: now }
+        : item,
+    ),
+    designStrategies: data.designStrategies.map((item) =>
+      item.evidenceIds.includes(evidenceId)
+        ? { ...item, evidenceIds: item.evidenceIds.filter((id) => id !== evidenceId), updatedAt: now }
+        : item,
+    ),
+    strategyScores: data.strategyScores.map((item) =>
+      item.evidenceIds.includes(evidenceId)
+        ? { ...item, evidenceIds: item.evidenceIds.filter((id) => id !== evidenceId), updatedAt: now }
+        : item,
+    ),
+    briefRequirements: data.briefRequirements.map((item) =>
+      item.evidenceIds.includes(evidenceId)
+        ? { ...item, evidenceIds: item.evidenceIds.filter((id) => id !== evidenceId), updatedAt: now }
+        : item,
+    ),
+    synthesisLinks: data.synthesisLinks.filter((item) => !removedSynthesisLinkIds.has(item.id)),
+    reportSections: data.reportSections.map((item) =>
+      item.synthesisLinkIds.some((id) => removedSynthesisLinkIds.has(id))
+        ? { ...item, synthesisLinkIds: item.synthesisLinkIds.filter((id) => !removedSynthesisLinkIds.has(id)), updatedAt: now }
         : item,
     ),
   };
@@ -851,6 +1167,11 @@ export function removeCandidate(data: WorkspaceData, candidateId: string): Works
         updatedAt: now,
       };
     }),
+    problemAlternatives: data.problemAlternatives.map((item) =>
+      item.candidateIds.includes(candidateId)
+        ? { ...item, candidateIds: item.candidateIds.filter((id) => id !== candidateId), updatedAt: now }
+        : item,
+    ),
   };
 }
 
@@ -868,6 +1189,16 @@ export function removeQuestion(data: WorkspaceData, questionId: string): Workspa
       evidence.questionIds.includes(questionId)
         ? { ...evidence, questionIds: evidence.questionIds.filter((id) => id !== questionId), updatedAt: now }
         : evidence,
+    ),
+    briefRequirements: data.briefRequirements.map((item) =>
+      item.questionIds.includes(questionId)
+        ? { ...item, questionIds: item.questionIds.filter((id) => id !== questionId), updatedAt: now }
+        : item,
+    ),
+    synthesisLinks: data.synthesisLinks.map((item) =>
+      item.questionIds.includes(questionId)
+        ? { ...item, questionIds: item.questionIds.filter((id) => id !== questionId), updatedAt: now }
+        : item,
     ),
   };
 }

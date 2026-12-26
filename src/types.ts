@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export interface Entity {
   id: string;
@@ -384,6 +384,137 @@ export interface ClaimRevision extends Entity {
   rationale: string;
 }
 
+export type FinalProblemStatus = "draft" | "under-review" | "selected" | "revisit";
+export type ProblemAlternativeStatus = "proposed" | "selected" | "rejected";
+
+export interface FinalProblemDefinition extends Entity {
+  title: string;
+  statement: string;
+  scope: string;
+  status: FinalProblemStatus;
+  selectedAlternativeId: string | null;
+}
+
+export interface ProblemAlternative extends Entity {
+  definitionId: string;
+  title: string;
+  statement: string;
+  rationale: string;
+  status: ProblemAlternativeStatus;
+  candidateIds: string[];
+  evidenceIds: string[];
+  counterargumentIds: string[];
+  comparisonScores: Record<string, number | null>;
+}
+
+export interface ProblemComparisonCriterion extends Entity {
+  name: string;
+  weight: number;
+}
+
+export interface ProblemDefinitionRevision extends Entity {
+  definitionId: string;
+  version: number;
+  reason: string;
+  snapshot: string;
+}
+
+export type DesignStrategyStatus = "proposed" | "selected" | "rejected";
+
+export interface DesignStrategy extends Entity {
+  title: string;
+  statement: string;
+  status: DesignStrategyStatus;
+  problemAlternativeId: string | null;
+  evidenceIds: string[];
+  counterargumentIds: string[];
+}
+
+export interface StrategyCriterion extends Entity {
+  name: string;
+  weight: number;
+  requiredEvidence: boolean;
+}
+
+export interface StrategyScore extends Entity {
+  strategyId: string;
+  criterionId: string;
+  score: number | null;
+  rationale: string;
+  evidenceIds: string[];
+}
+
+export type RequirementPriority = "must" | "should" | "could";
+export type RequirementStatus = "draft" | "accepted" | "deferred";
+
+export interface BriefRequirement extends Entity {
+  code: string;
+  title: string;
+  description: string;
+  priority: RequirementPriority;
+  status: RequirementStatus;
+  strategyIds: string[];
+  insightIds: string[];
+  evidenceIds: string[];
+  questionIds: string[];
+  counterargumentIds: string[];
+}
+
+export interface ResearchSynthesis extends Entity {
+  title: string;
+}
+
+export type SynthesisNodeKind =
+  | "claim"
+  | "evidence"
+  | "insight"
+  | "spatial-opportunity"
+  | "problem-alternative"
+  | "design-strategy"
+  | "counterargument";
+export type SynthesisRelation = "supports" | "contradicts" | "qualifies" | "derives-from" | "addresses";
+
+export interface SynthesisLink extends Entity {
+  synthesisId: string;
+  sourceKind: SynthesisNodeKind;
+  sourceId: string;
+  relation: SynthesisRelation;
+  questionIds: string[];
+  requirementIds: string[];
+  rationale: string;
+}
+
+export interface ResearchReport extends Entity {
+  title: string;
+  synthesisId: string | null;
+  sourceIds: string[];
+}
+
+export interface ResearchReportSection extends Entity {
+  reportId: string;
+  title: string;
+  body: string;
+  order: number;
+  sourceIds: string[];
+  requirementIds: string[];
+  synthesisLinkIds: string[];
+  attachmentIds: string[];
+}
+
+export interface ResearchReportAttachment extends Entity {
+  reportId: string;
+  fileName: string;
+  mediaType: string;
+  sizeBytes: number;
+  dataUrl: string;
+}
+
+export interface ResearchReportVersion extends Entity {
+  reportId: string;
+  version: number;
+  snapshot: string;
+}
+
 export interface WorkspaceData {
   schemaVersion: number;
   criteria: EvaluationCriterion[];
@@ -413,6 +544,20 @@ export interface WorkspaceData {
   logicReviews: LogicReview[];
   counterarguments: Counterargument[];
   claimRevisions: ClaimRevision[];
+  finalProblemDefinitions: FinalProblemDefinition[];
+  problemAlternatives: ProblemAlternative[];
+  problemComparisonCriteria: ProblemComparisonCriterion[];
+  problemDefinitionRevisions: ProblemDefinitionRevision[];
+  designStrategies: DesignStrategy[];
+  strategyCriteria: StrategyCriterion[];
+  strategyScores: StrategyScore[];
+  briefRequirements: BriefRequirement[];
+  researchSyntheses: ResearchSynthesis[];
+  synthesisLinks: SynthesisLink[];
+  researchReports: ResearchReport[];
+  reportSections: ResearchReportSection[];
+  reportAttachments: ResearchReportAttachment[];
+  reportVersions: ResearchReportVersion[];
 }
 
 export interface BackupFile {
