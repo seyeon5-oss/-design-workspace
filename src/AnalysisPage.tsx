@@ -112,7 +112,7 @@ function PageHeading({ section, count }: { section: Section; count: number }) {
         <h1>{info.title}</h1>
         <p>{info.description}</p>
       </div>
-      <div className="heading-count"><strong>{String(count).padStart(2, "0")}</strong><span>RECORDS</span></div>
+      <div className="heading-count"><strong>{String(count).padStart(2, "0")}</strong><span>개 기록</span></div>
     </div>
   );
 }
@@ -403,7 +403,7 @@ function AffinityPanel({ data, commit, history, isExample, navigateToSource, nav
     </BoardChrome>
     <div className="analysis-edit-panel">
       {selectedGroup && <form className="analysis-panel" onSubmit={editGroup}>
-        <div className="section-head"><div><span className="eyebrow">AFFINITY GROUP</span><h2>그룹 · 하위 범주 편집</h2></div><button type="button" className="text-button danger-text" onClick={() => {
+        <div className="section-head"><div><h2>그룹 · 하위 범주 편집</h2></div><button type="button" className="text-button danger-text" onClick={() => {
           if (!window.confirm("그룹을 지울까요? 근거 카드는 보존하고 상위 그룹으로 이동합니다.")) return;
           const parentId = selectedGroup.parentId;
           commit({
@@ -613,7 +613,7 @@ function CausePanel({ data, commit, history, isExample, navigateToSource, naviga
         {!nodes.length && <text x="400" y="360" className="board-empty-label">노드를 추가해 분석 구조를 만드세요.</text>}
       </BoardChrome>
       {!isExample && <form className="analysis-panel cause-edge-form" onSubmit={addEdge}>
-        <div className="section-head"><div><span className="eyebrow">DIRECTED RELATION</span><h2>방향 연결 추가</h2></div></div>
+        <div className="section-head"><div><h2>방향 연결 추가</h2></div></div>
         <div className="analysis-form-grid">
           <label className="field"><span>시작 노드</span><select name="sourceNodeId" required>{nodes.map((node) => <option key={node.id} value={node.id}>{node.title}</option>)}</select></label>
           <label className="field"><span>도착 노드</span><select name="targetNodeId" required>{nodes.map((node) => <option key={node.id} value={node.id}>{node.title}</option>)}</select></label>
@@ -626,7 +626,7 @@ function CausePanel({ data, commit, history, isExample, navigateToSource, naviga
         <button className="button" type="submit" disabled={nodes.length < 2}>연결 만들기</button>
       </form>}
       {selectedNode && <form className="analysis-panel" onSubmit={saveNode}>
-        <div className="section-head"><div><span className="eyebrow">CAUSE NODE</span><h2>노드 편집 · {selectedNode.id.slice(0, 8)}</h2></div><button type="button" className="text-button danger-text" onClick={() => {
+        <div className="section-head"><div><h2>노드 편집 · {selectedNode.id.slice(0, 8)}</h2></div><button type="button" className="text-button danger-text" onClick={() => {
           commit({ ...data, causeNodes: data.causeNodes.filter((node) => node.id !== selectedNode.id), causeEdges: data.causeEdges.filter((edge) => edge.sourceNodeId !== selectedNode.id && edge.targetNodeId !== selectedNode.id), insights: data.insights.map((insight) => insight.causeNodeIds.includes(selectedNode.id) ? { ...insight, causeNodeIds: insight.causeNodeIds.filter((id) => id !== selectedNode.id), updatedAt: new Date().toISOString() } : insight) });
           setSelectedId("");
         }}>노드 삭제</button></div>
@@ -772,7 +772,7 @@ function InsightEditor({
     { key: "spatialImplication", label: "공간 디자인 시사점" }, { key: "validationNeeded", label: "추가 검증 사항" },
   ];
   return <form className="analysis-panel" onSubmit={save}>
-    <div className="section-head"><div><span className="eyebrow">INSIGHT RECORD</span><h2>{initial ? "인사이트 수정" : "인사이트 작성"}</h2></div></div>
+    <div className="section-head"><div><h2>{initial ? "인사이트 수정" : "인사이트 작성"}</h2></div></div>
     <div className="analysis-form-grid">
       <label className="field"><span>인사이트 제목</span><input value={title} onChange={(event) => setTitle(event.target.value)} required /></label>
       {fields.map((field) => <Field key={field.key} label={field.label} value={textDraft[field.key] ?? initial?.[field.key] ?? ""} onChange={(value) => setFieldValue(field.key, value)} />)}
@@ -839,7 +839,7 @@ function InsightConnections({ data, insight, links, history, navigateToSource, n
   ];
   const missing = !links.some((link) => link.relation === "support") || !insight.observation.trim() || !insight.repeatedPattern.trim();
   return <section className="analysis-panel insight-summary">
-    <div className="section-head"><div><span className="eyebrow">EVIDENCE TRACEABILITY</span><h2>{insight.title}</h2></div><span className="count-chip">{links.length} 근거</span></div>
+    <div className="section-head"><div><h2>{insight.title}</h2></div><span className="count-chip">{links.length} 근거</span></div>
     {missing && <div className="analysis-hint warning-copy" role="status">근거 누락: 관찰 현상·반복 패턴 또는 지지 근거가 비어 있습니다. 이 상태는 자동 검증 결과가 아니라 입력 누락 알림입니다.</div>}
     <h3 className="analysis-graph-title">인사이트와 분석·근거 관계</h3>
     <BoardChrome svgRef={svgRef} selectedId={selectedId} history={history} view={view} className="insight-graph-board" onPointerDown={() => {}} onPointerMove={() => {}} onPointerUp={() => {}}>
@@ -940,7 +940,7 @@ function SpatialOpportunityEditor({ initial, onSave }: { initial: Omit<SpatialOp
       limitations: values.limitations,
     });
   }}>
-    <div className="section-head"><div><span className="eyebrow">SPATIAL INTERVENTION REVIEW</span><h2>{"id" in initial ? "검토 내용 수정" : "개입 가능성 검토"}</h2></div></div>
+    <div className="section-head"><div><h2>{"id" in initial ? "검토 내용 수정" : "개입 가능성 검토"}</h2></div></div>
     <div className="analysis-form-grid">{fields.map((field) => <Field key={field.key} label={field.label} value={values[field.key] as string} onChange={(value) => setValues((current) => ({ ...current, [field.key]: value }))} rows={field.key === "nonSpatialNeeds" || field.key === "limitations" ? 3 : 2} />)}</div>
     <div className="form-actions"><button className="button primary" type="submit">공간 개입 검토 저장</button></div>
   </form>;

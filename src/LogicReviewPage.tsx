@@ -69,7 +69,7 @@ export default function LogicReviewPage({
   }
 
   return <>
-    <div className="page-heading"><div className="heading-index">13</div><div className="heading-main"><div className="eyebrow">LOGIC REVIEW / 논리 검토</div><h1>구조 누락을 확인하고 직접 판단을 기록합니다</h1><p>자동 점검은 연결·입력 상태만 검사합니다. 사실의 진위나 인과·논리적 타당성을 판정하지 않습니다.</p></div><div className="heading-count"><strong>{String(data.logicReviews.length).padStart(2, "0")}</strong><span>REVIEWS</span></div></div>
+    <div className="page-heading"><div className="heading-index">13</div><div className="heading-main"><div className="eyebrow">논리 검토</div><h1>구조 누락을 확인하고 직접 판단을 기록합니다</h1><p>자동 점검은 연결·입력 상태만 검사합니다. 사실의 진위나 인과·논리적 타당성을 판정하지 않습니다.</p></div><div className="heading-count"><strong>{String(data.logicReviews.length).padStart(2, "0")}</strong><span>REVIEWS</span></div></div>
     <div className="analysis-create-row">
       <label className="field"><span>검토 단계</span><select value={stage} onChange={(event) => { setStage(event.target.value as LogicReviewStage); setTargetId(""); }}><option value="case-study">사례 검토</option><option value="argument-map">논증 맵 검토</option><option value="counterargument">반론 검토</option></select></label>
       <label className="field"><span>검토 대상</span><select value={effectiveTargetId} onChange={(event) => setTargetId(event.target.value)}><option value="">대상 선택</option>{options.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
@@ -82,13 +82,13 @@ export default function LogicReviewPage({
         {findings.length ? <ul className="logic-findings">{findings.map((finding) => <li key={finding.code}><strong>{FINDING_LABELS[finding.code]}</strong><span>{finding.message}</span></li>)}</ul> : <p className="small-empty">이 구조 점검에서 누락을 찾지 못했습니다. 이는 자료의 진실성 또는 논리적 타당성 확인을 의미하지 않습니다.</p>}
       </section>
       {!isExample && <section className="analysis-panel">
-        <div className="section-head"><div><span className="eyebrow">USER REVIEW CHECKLIST</span><h2>사용자 직접 검토</h2></div></div>
+        <div className="section-head"><div><h2>사용자 직접 검토</h2></div></div>
         <label className="field"><span>검토 상태</span><select value={review.status} onChange={(event) => updateReview({ status: event.target.value as LogicReview["status"] })}>{Object.entries(STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
         <div className="logic-checklist">{CHECKS.map((check) => <label key={check.key}><input type="checkbox" checked={review.userChecks[check.key]} onChange={(event) => updateReview({ userChecks: { ...review.userChecks, [check.key]: event.target.checked } })} />{check.label}</label>)}</div>
         <label className="field"><span>검토 메모 · 사용자 입력</span><textarea rows={4} value={review.reviewNotes} onChange={(event) => updateReview({ reviewNotes: event.target.value })} /></label>
       </section>}
     </>}
-    <section className="analysis-panel"><div className="section-head"><div><span className="eyebrow">REVIEW RECORDS</span><h2>단계별 검토 이력</h2></div></div>
+    <section className="analysis-panel"><div className="section-head"><div><h2>단계별 검토 이력</h2></div></div>
       {data.logicReviews.length ? <div className="table-wrap"><table className="data-table"><thead><tr><th>단계</th><th>대상</th><th>상태</th><th>사용자 확인</th></tr></thead><tbody>{data.logicReviews.map((item) => {
         const label = item.stage === "case-study" ? data.caseStudies.find((value) => value.id === item.targetId)?.title
           : item.stage === "argument-map" ? data.argumentMaps.find((value) => value.id === item.targetId)?.title

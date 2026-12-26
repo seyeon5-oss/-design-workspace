@@ -271,7 +271,7 @@ export default function ArgumentMapPage({
   }
 
   return <>
-    <div className="page-heading"><div className="heading-index">12</div><div className="heading-main"><div className="eyebrow">ARGUMENT MAP / 논증 맵</div><h1>주장·근거·반론의 연결을 시각화합니다</h1><p>원본 자료를 복제하지 않고 Phase 1–2 자료를 typed N:N 참조로 연결합니다.</p></div><div className="heading-count"><strong>{String(data.argumentMaps.length).padStart(2, "0")}</strong><span>MAPS</span></div></div>
+    <div className="page-heading"><div className="heading-index">12</div><div className="heading-main"><div className="eyebrow">논증 맵</div><h1>주장·근거·반론의 연결을 시각화합니다</h1><p>원본 자료를 복제하지 않고 Phase 1–2 자료를 typed N:N 참조로 연결합니다.</p></div><div className="heading-count"><strong>{String(data.argumentMaps.length).padStart(2, "0")}</strong><span>MAPS</span></div></div>
     {!isExample && <div className="analysis-create-row">
       <form className="compact-form" onSubmit={createMap}><label className="field"><span>새 논증 맵 이름</span><input value={newTitle} onChange={(event) => setNewTitle(event.target.value)} required /></label><button type="submit" className="button primary">맵 추가</button></form>
       {map && <><label className="field"><span>편집 중인 맵</span><select value={map.id} onChange={(event) => { setSelectedMapId(event.target.value); setSelectedNodeId(""); setSelectedEdgeId(""); }} >{data.argumentMaps.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label><label className="field"><span>맵 이름</span><input value={rename || map.title} onChange={(event) => setRename(event.target.value)} onBlur={() => {
@@ -281,7 +281,7 @@ export default function ArgumentMapPage({
     </div>}
     {!map ? <div className="empty-state"><strong>논증 맵을 시작하세요</strong><p>Phase 1 Evidence·Claim과 Phase 2 Insight·공간 검토를 가져와 연결을 만듭니다. 모든 연결은 연구자가 구성합니다.</p></div> : <>
       {!isExample && <section className="analysis-panel">
-        <div className="section-head"><div><span className="eyebrow">IMPORT SOURCE RECORDS</span><h2>기존 자료에서 노드 가져오기</h2></div><button className="button small-button" type="button" disabled={!imports.length} onClick={importSelected}>선택 자료 가져오기 ({imports.length})</button></div>
+        <div className="section-head"><div><h2>기존 자료에서 노드 가져오기</h2></div><button className="button small-button" type="button" disabled={!imports.length} onClick={importSelected}>선택 자료 가져오기 ({imports.length})</button></div>
         <div className="argument-import-grid">{sourceOptions.map((source) => <label key={`${source.kind}:${source.id}`}><input type="checkbox" checked={imports.some((item) => item.kind === source.kind && item.id === source.id)} onChange={(event) => toggleImport({ kind: source.kind, id: source.id }, event.target.checked)} /><span><small>{SOURCE_LABELS[source.kind]}</small>{source.label.slice(source.kind.length + 3, 135)}</span></label>)}</div>
         {!sourceOptions.length && <p className="muted">먼저 기존 Evidence·Claim·Insight·공간 검토 기록을 등록하세요.</p>}
       </section>}
@@ -314,7 +314,7 @@ export default function ArgumentMapPage({
         {!nodes.length && <text x="390" y="360" className="board-empty-label">자료를 가져오거나 노드를 추가해 논증 구조를 만드세요.</text>}
       </BoardChrome>
       {!isExample && <section className="analysis-panel argument-edge-editor">
-        <div className="section-head"><div><span className="eyebrow">DIRECTED TYPED RELATION</span><h2>방향 관계 추가</h2></div></div>
+        <div className="section-head"><div><h2>방향 관계 추가</h2></div></div>
         <form className="analysis-form-grid" onSubmit={addEdge}>
           <label className="field"><span>시작 노드</span><select value={edgeSource} onChange={(event) => setEdgeSource(event.target.value)} required><option value="">선택</option>{nodes.map((node) => <option value={node.id} key={node.id}>{node.text}</option>)}</select></label>
           <label className="field"><span>도착 노드</span><select value={edgeTarget} onChange={(event) => setEdgeTarget(event.target.value)} required><option value="">선택</option>{nodes.map((node) => <option value={node.id} key={node.id}>{node.text}</option>)}</select></label>
@@ -324,7 +324,7 @@ export default function ArgumentMapPage({
         </form>
       </section>}
       {selectedNode && <section className="analysis-panel">
-        <div className="section-head"><div><span className="eyebrow">ARGUMENT NODE</span><h2>{NODE_LABELS[selectedNode.kind]} · 노드 편집</h2></div>{!isExample && <button type="button" className="text-button danger-text" onClick={() => deleteNode(selectedNode)}>보드 노드 삭제</button>}</div>
+        <div className="section-head"><div><h2>{NODE_LABELS[selectedNode.kind]} · 노드 편집</h2></div>{!isExample && <button type="button" className="text-button danger-text" onClick={() => deleteNode(selectedNode)}>보드 노드 삭제</button>}</div>
         {!isExample && <div className="analysis-form-grid">
           <label className="field"><span>노드 유형</span><select value={selectedNode.kind} onChange={(event) => commit({ ...data, argumentMapNodes: data.argumentMapNodes.map((node) => node.id === selectedNode.id ? { ...node, kind: event.target.value as ArgumentNodeKind, updatedAt: new Date().toISOString() } : node) })}>{Object.entries(NODE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
           <label className="field"><span>노드 내용</span><textarea rows={2} value={selectedNode.text} onChange={(event) => commit({ ...data, argumentMapNodes: data.argumentMapNodes.map((node) => node.id === selectedNode.id ? { ...node, text: event.target.value, updatedAt: new Date().toISOString() } : node) })} /></label>
@@ -339,7 +339,7 @@ export default function ArgumentMapPage({
           return source ? <button type="button" className="text-button" key={source.id} onClick={() => navigateToSource(source.id)}>출처: {source.title} ↗</button> : null;
         })}{reference.sourceKind === "evidence" && data.evidence.find((item) => item.id === reference.sourceId)?.qualitativeResponseId && <button type="button" className="text-button" onClick={() => navigateToQualResponse(data.evidence.find((item) => item.id === reference.sourceId)!.qualitativeResponseId!)}>원본 응답 ↗</button>}</div>{!isExample && <button type="button" className="text-button danger-text" onClick={() => commit({ ...data, argumentMapReferences: data.argumentMapReferences.filter((item) => item.id !== reference.id) })}>연결 제거</button>}</article>)}</div>
       </section>}
-      {selectedEdge && <section className="analysis-panel"><div className="section-head"><div><span className="eyebrow">ARGUMENT RELATION</span><h2>{getNode(selectedEdge.sourceNodeId)?.text} → {getNode(selectedEdge.targetNodeId)?.text}</h2></div>{!isExample && <button type="button" className="text-button danger-text" onClick={() => { commit({ ...data, argumentMapEdges: data.argumentMapEdges.filter((item) => item.id !== selectedEdge.id) }); setSelectedEdgeId(""); }}>관계 삭제</button>}</div><span className="status">{EDGE_LABELS[selectedEdge.relation]}</span><p>{selectedEdge.rationale || "연결 이유 미기록"}</p></section>}
+      {selectedEdge && <section className="analysis-panel"><div className="section-head"><div><h2>{getNode(selectedEdge.sourceNodeId)?.text} → {getNode(selectedEdge.targetNodeId)?.text}</h2></div>{!isExample && <button type="button" className="text-button danger-text" onClick={() => { commit({ ...data, argumentMapEdges: data.argumentMapEdges.filter((item) => item.id !== selectedEdge.id) }); setSelectedEdgeId(""); }}>관계 삭제</button>}</div><span className="status">{EDGE_LABELS[selectedEdge.relation]}</span><p>{selectedEdge.rationale || "연결 이유 미기록"}</p></section>}
     </>}
   </>;
 }

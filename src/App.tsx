@@ -586,7 +586,7 @@ function PageHeading({ number, kicker, title, description, count }: { number: st
         <h1>{title}</h1>
         <p>{description}</p>
       </div>
-      <div className="heading-count"><strong>{String(count).padStart(2, "0")}</strong><span>RECORDS</span></div>
+      <div className="heading-count"><strong>{String(count).padStart(2, "0")}</strong><span>개 기록</span></div>
     </div>
   );
 }
@@ -623,7 +623,7 @@ function IssuePage({
   }
   return (
     <>
-      <PageHeading number="01" kicker="ISSUE DISCOVERY / 사회문제 탐색" title="어떤 문제를 다룰 것인가" description="사회적 배경부터 공간 개입의 가능성까지, 후보를 근거와 함께 비교합니다." count={data.candidates.length} />
+      <PageHeading number="01" kicker="사회문제 탐색" title="어떤 문제를 다룰 것인가" description="사회적 배경부터 공간 개입의 가능성까지, 후보를 근거와 함께 비교합니다." count={data.candidates.length} />
       <div className="toolbar">
         <div className="toolbar-note"><span className="tiny-square" />평가 기준은 프로젝트에 맞게 조정할 수 있습니다.</div>
         <div className="toolbar-actions">
@@ -697,7 +697,7 @@ function IssuePage({
       {data.candidates.length > 0 && <p className="table-caption">점수 범위 1–5 · 양의 가중치를 가진 기준이 모두 입력되어야 가중 점수를 계산합니다. 각 점수에 마우스를 올리면 평가 근거를 확인할 수 있습니다.</p>}
       {selectedId && data.candidates.some((candidate) => candidate.id === selectedId) && !editorOpen && (
         <div className="inline-rationales">
-          <div className="section-head"><div><span className="eyebrow">EVALUATION RATIONALE</span><h2>평가 근거</h2></div><span className="muted">후보 선택 후 기준별 근거를 기록</span></div>
+          <div className="section-head"><div><h2>평가 근거</h2></div><span className="muted">후보 선택 후 기준별 근거를 기록</span></div>
           <div className="rationale-grid">
             {data.criteria.map((criterion) => {
               const candidate = data.candidates.find((item) => item.id === selectedId)!;
@@ -716,7 +716,7 @@ function CriteriaEditor({ data, updateData, isExample }: { data: WorkspaceData; 
   }
   return (
     <section className="criteria-editor">
-      <div className="section-head"><div><span className="eyebrow">SCORING FRAMEWORK</span><h2>평가 기준과 가중치</h2></div>{!isExample && <button className="text-button" onClick={() => updateData((current) => ({ ...current, criteria: [...current.criteria, createEntity({ name: "새 평가 기준", weight: 0 })] }))}>＋ 기준 추가</button>}</div>
+      <div className="section-head"><div><h2>평가 기준과 가중치</h2></div>{!isExample && <button className="text-button" onClick={() => updateData((current) => ({ ...current, criteria: [...current.criteria, createEntity({ name: "새 평가 기준", weight: 0 })] }))}>＋ 기준 추가</button>}</div>
       {data.criteria.map((criterion) => (
         <div className="criterion-row" key={criterion.id}>
           <input aria-label="평가 기준명" value={criterion.name} disabled={isExample} onChange={(event) => changeCriterion(criterion.id, { name: event.target.value })} />
@@ -798,7 +798,7 @@ function QuestionPage({
   const questions = data.questions.filter((question) => filter === "all" || question.status === filter);
   return (
     <>
-      <PageHeading number="02" kicker="RESEARCH QUESTION / 조사 질문 설계" title="무엇을 확인해야 하는가" description="검증 가능한 질문과 가설, 필요한 자료와 반증 가능성을 구체화합니다." count={data.questions.length} />
+      <PageHeading number="02" kicker="조사 질문 설계" title="무엇을 확인해야 하는가" description="검증 가능한 질문과 가설, 필요한 자료와 반증 가능성을 구체화합니다." count={data.questions.length} />
       <div className="toolbar">
         <div className="filter-tabs" role="group" aria-label="질문 상태 필터">
           {[["all", "전체"], ["unverified", "미검증"], ["more-research", "추가 조사"], ["in-progress", "조사 중"], ["organized", "정리 완료"]].map(([value, label]) => (
@@ -908,7 +908,7 @@ function SourcePage({
   });
   return (
     <>
-      <PageHeading number="03" kicker="SOURCE LIBRARY / 자료 수집 및 출처" title="무엇을 근거로 삼는가" description="자료의 출처와 조사 방법, 검증 상태와 한계를 함께 기록합니다." count={data.sources.length} />
+      <PageHeading number="03" kicker="자료 수집 및 출처" title="무엇을 근거로 삼는가" description="자료의 출처와 조사 방법, 검증 상태와 한계를 함께 기록합니다." count={data.sources.length} />
       <div className="source-tools">
         <label className="search-box"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="제목, 저자, 발행기관, 요약 검색" /></label>
         <select aria-label="자료 유형 필터" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option value="all">모든 유형</option>{SOURCE_TYPES.map((type) => <option key={type}>{type}</option>)}</select>
@@ -1042,7 +1042,7 @@ function EvidencePage({
 
   return (
     <>
-      <PageHeading number="04" kicker="EVIDENCE & CLAIM / 근거 및 주장 분석" title="자료에서 주장까지 추적하기" description="원문 근거를 추출하고 질문·주장과의 관계 및 판단 이유를 연결합니다." count={data.evidence.length} />
+      <PageHeading number="04" kicker="근거 및 주장 분석" title="자료에서 주장까지 추적하기" description="원문 근거를 추출하고 질문·주장과의 관계 및 판단 이유를 연결합니다." count={data.evidence.length} />
       <div className="evidence-summary">
         <div><span>추출 근거</span><strong>{data.evidence.length}</strong></div>
         <div><span>주장</span><strong>{data.claims.length}</strong></div>
@@ -1061,7 +1061,7 @@ function EvidencePage({
       }} onCancel={() => { setLinkEditor(false); setEditingLinkId(null); }} />}
       <div className="records-layout">
         <section className="record-section">
-          <div className="section-head"><div><span className="eyebrow">EXTRACTED EVIDENCE / 1:N</span><h2>추출 근거 <span className="count-chip">{data.evidence.length}</span></h2></div>{!isExample && <button disabled={!data.sources.length} className="button small-button" onClick={() => openEvidenceEditor()}>＋ 근거 추출</button>}</div>
+          <div className="section-head"><div><span className="eyebrow">1:N</span><h2>추출 근거 <span className="count-chip">{data.evidence.length}</span></h2></div>{!isExample && <button disabled={!data.sources.length} className="button small-button" onClick={() => openEvidenceEditor()}>＋ 근거 추출</button>}</div>
           {!data.sources.length && <p className="inline-hint">근거를 추출하려면 먼저 자료 라이브러리에 원본 자료를 등록해 주세요.</p>}
           <div className="record-list">
             {data.evidence.map((evidence) => {
@@ -1092,7 +1092,7 @@ function EvidencePage({
           </div>
         </section>
         <section className="record-section">
-          <div className="section-head"><div><span className="eyebrow">CLAIMS / EVIDENCE N:N</span><h2>주장과 관계 <span className="count-chip">{data.claims.length}</span></h2></div><div className="section-actions">{!isExample && <><button className="button small-button" onClick={() => openClaimEditor()}>＋ 주장</button><button disabled={!data.evidence.length || !data.claims.length} className="button small-button" onClick={() => openLinkEditor()}>↔ 연결</button></>}</div></div>
+          <div className="section-head"><div><span className="eyebrow">EVIDENCE N:N</span><h2>주장과 관계 <span className="count-chip">{data.claims.length}</span></h2></div><div className="section-actions">{!isExample && <><button className="button small-button" onClick={() => openClaimEditor()}>＋ 주장</button><button disabled={!data.evidence.length || !data.claims.length} className="button small-button" onClick={() => openLinkEditor()}>↔ 연결</button></>}</div></div>
           <div className="record-list">
             {data.claims.map((claim) => {
               const links = data.claimEvidenceLinks.filter((link) => link.claimId === claim.id);
@@ -1133,7 +1133,7 @@ function EvidenceEditor({ initial, sources, questions, onSave, onCancel }: { ini
   }
   return (
     <form className="editor-panel compact-editor" onSubmit={(event: FormEvent) => { event.preventDefault(); onSave({ ...draft, updatedAt: new Date().toISOString() }); }}>
-      <div className="section-head"><div><span className="eyebrow">EVIDENCE EXCERPT / SOURCE → EVIDENCE</span><h2>{initial ? "근거 수정" : "원본 자료에서 근거 추출"}</h2></div><button type="button" className="icon-button" onClick={onCancel}>×</button></div>
+      <div className="section-head"><div><span className="eyebrow">SOURCE → EVIDENCE</span><h2>{initial ? "근거 수정" : "원본 자료에서 근거 추출"}</h2></div><button type="button" className="icon-button" onClick={onCancel}>×</button></div>
       <div className="form-grid">
         <SelectField label="원본 자료" value={draft.sourceId} onChange={(value) => set("sourceId", value)} options={sources.map((source) => ({ value: source.id, label: source.title }))} />
         <Field label="페이지 / 위치" value={draft.page} onChange={(value) => set("page", value)} placeholder="예: p. 24, 표 3" />
@@ -1151,7 +1151,7 @@ function ClaimEditor({ initial, onSave, onCancel }: { initial?: Claim; onSave: (
   const [draft, setDraft] = useState(() => initial ?? createEntity({ text: "", type: "fact" as const }));
   return (
     <form className="editor-panel compact-editor" onSubmit={(event: FormEvent) => { event.preventDefault(); onSave({ ...draft, updatedAt: new Date().toISOString() }); }}>
-      <div className="section-head"><div><span className="eyebrow">CLAIM CLASSIFICATION</span><h2>{initial ? "주장 수정" : "주장 기록"}</h2></div><button type="button" className="icon-button" onClick={onCancel}>×</button></div>
+      <div className="section-head"><div><h2>{initial ? "주장 수정" : "주장 기록"}</h2></div><button type="button" className="icon-button" onClick={onCancel}>×</button></div>
       <div className="form-grid">
         <SelectField label="주장 구분" value={draft.type} onChange={(value) => setDraft((current) => ({ ...current, type: value as ClaimType }))} options={Object.entries(CLAIM_LABELS).map(([value, label]) => ({ value, label }))} />
         <Area label="주장 내용" value={draft.text} onChange={(value) => setDraft((current) => ({ ...current, text: value }))} required rows={3} />
@@ -1165,7 +1165,7 @@ function LinkEditor({ initial, evidence, claims, onSave, onCancel }: { initial?:
   const [draft, setDraft] = useState(() => initial ?? createEntity({ evidenceId: evidence[0]?.id ?? "", claimId: claims[0]?.id ?? "", relation: "support" as const, rationale: "" }));
   return (
     <form className="editor-panel compact-editor" onSubmit={(event: FormEvent) => { event.preventDefault(); onSave({ ...draft, updatedAt: new Date().toISOString() }); }}>
-      <div className="section-head"><div><span className="eyebrow">RELATIONSHIP / N:N</span><h2>{initial ? "근거–주장 관계 수정" : "근거와 주장 연결"}</h2></div><button type="button" className="icon-button" onClick={onCancel}>×</button></div>
+      <div className="section-head"><div><span className="eyebrow">N:N</span><h2>{initial ? "근거–주장 관계 수정" : "근거와 주장 연결"}</h2></div><button type="button" className="icon-button" onClick={onCancel}>×</button></div>
       <div className="form-grid">
         <SelectField label="근거" value={draft.evidenceId} onChange={(value) => setDraft((current) => ({ ...current, evidenceId: value }))} options={evidence.map((item) => ({ value: item.id, label: item.excerpt.slice(0, 80) || "발췌 미입력" }))} />
         <SelectField label="주장" value={draft.claimId} onChange={(value) => setDraft((current) => ({ ...current, claimId: value }))} options={claims.map((item) => ({ value: item.id, label: item.text.slice(0, 80) || "내용 미입력" }))} />

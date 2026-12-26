@@ -305,11 +305,11 @@ export default function QualitativePage({
     <>
       <div className="page-heading">
         <div className="heading-index">06</div>
-        <div className="heading-main"><div className="eyebrow">QUALITATIVE ANALYSIS / 정성 분석</div><h1>응답에서 의미와 예외를 찾습니다</h1><p>익명 참여자, 원문 응답, 다중 코드와 추출 근거를 연결합니다. 빈도는 코딩된 문장 수, 참여자 수는 고유 ID 수로 구분합니다.</p></div>
+        <div className="heading-main"><div className="eyebrow">정성 분석</div><h1>응답에서 의미와 예외를 찾습니다</h1><p>익명 참여자, 원문 응답, 다중 코드와 추출 근거를 연결합니다. 빈도는 코딩된 문장 수, 참여자 수는 고유 ID 수로 구분합니다.</p></div>
         <div className="heading-count"><strong>{String(data.qualitativeStudies.length).padStart(2, "0")}</strong><span>STUDIES</span></div>
       </div>
       {!isExample && <form className="analysis-panel study-create-form" onSubmit={addStudy}>
-        <div className="section-head"><div><span className="eyebrow">QUALITATIVE STUDY</span><h2>인터뷰·관찰 자료 시작</h2></div></div>
+        <div className="section-head"><div><h2>인터뷰·관찰 자료 시작</h2></div></div>
         <div className="analysis-form-grid">
           <label className="field"><span>분석 제목</span><input value={newTitle} onChange={(event) => setNewTitle(event.target.value)} placeholder="예: 생활권 공간 이용 인터뷰" required /></label>
           <label className="field"><span>Phase 1 원본 자료</span><select value={newSourceId} onChange={(event) => setNewSourceId(event.target.value)}><option value="">출처 미연결</option>{data.sources.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
@@ -337,7 +337,7 @@ export default function QualitativePage({
             </div>
             {!isExample && <div className="qual-setup-grid">
               <section className="analysis-panel">
-                <div className="section-head"><div><span className="eyebrow">PARTICIPANTS</span><h2>익명 참여자</h2></div></div>
+                <div className="section-head"><div><h2>익명 참여자</h2></div></div>
                 <form className="compact-form" onSubmit={addParticipant}>
                   <label className="field"><span>익명 ID</span><input value={participantId} onChange={(event) => setParticipantId(event.target.value)} placeholder="예: P01" required /></label>
                   <label className="field"><span>사용자 유형</span><input value={participantType} onChange={(event) => setParticipantType(event.target.value)} placeholder="예: 1인 가구" /></label>
@@ -346,7 +346,7 @@ export default function QualitativePage({
                 <div className="qual-chip-list">{study.participants.map((participant) => <div className="participant-chip" key={participant.id}><span><strong>{participant.anonymousId}</strong> · {participant.userType || "유형 미분류"}</span><button aria-label={`${participant.anonymousId} 삭제`} onClick={() => removeParticipant(participant.id)}>×</button></div>)}</div>
               </section>
               <section className="analysis-panel">
-                <div className="section-head"><div><span className="eyebrow">PROMPTS</span><h2>조사 질문</h2></div></div>
+                <div className="section-head"><div><h2>조사 질문</h2></div></div>
                 <form className="compact-form prompt-form" onSubmit={addPrompt}><label className="field"><span>질문 내용</span><input value={promptText} onChange={(event) => setPromptText(event.target.value)} placeholder="조사 질문을 입력" required /></label><button type="submit" className="button small-button">질문 추가</button></form>
                 <ol className="prompt-list">{study.prompts.map((prompt, index) => <li key={prompt.id}><span>{index + 1}. {prompt.text}</span><button aria-label="질문 삭제" onClick={() => {
                   const responses = study.responses.filter((response) => response.promptId === prompt.id);
@@ -366,7 +366,7 @@ export default function QualitativePage({
                 }}>×</button></li>)}</ol>
               </section>
               <section className="analysis-panel code-setup-panel">
-                <div className="section-head"><div><span className="eyebrow">CODEBOOK</span><h2>코드와 분류 기준</h2></div></div>
+                <div className="section-head"><div><h2>코드와 분류 기준</h2></div></div>
                 <form className="code-form" onSubmit={addCode}>
                   <label className="field"><span>코드 이름</span><input value={codeName} onChange={(event) => setCodeName(event.target.value)} required /></label>
                   <label className="field"><span>분류</span><select value={codeCategory} onChange={(event) => setCodeCategory(event.target.value as QualitativeCodeCategory)}>{Object.entries(CATEGORY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
@@ -385,7 +385,7 @@ export default function QualitativePage({
                 </div></details>)}</div>
               </section>
               <section className="analysis-panel response-create-panel">
-                <div className="section-head"><div><span className="eyebrow">TRANSCRIPTS</span><h2>응답 원문 등록</h2></div></div>
+                <div className="section-head"><div><h2>응답 원문 등록</h2></div></div>
                 <form className="response-form" onSubmit={addResponse}>
                   <label className="field"><span>참여자 ID</span><select value={responseParticipantId} onChange={(event) => setResponseParticipantId(event.target.value)} required><option value="">선택</option>{study.participants.map((item) => <option key={item.id} value={item.id}>{item.anonymousId} · {item.userType || "유형 미분류"}</option>)}</select></label>
                   <label className="field"><span>조사 질문</span><select value={responsePromptId} onChange={(event) => setResponsePromptId(event.target.value)} required><option value="">선택</option>{study.prompts.map((item) => <option key={item.id} value={item.id}>{item.text}</option>)}</select></label>
@@ -396,7 +396,7 @@ export default function QualitativePage({
               </section>
             </div>}
             <section className="analysis-panel code-frequency-panel">
-              <div className="section-head"><div><span className="eyebrow">CODE FREQUENCY & PARTICIPANT COVERAGE</span><h2>코드별 빈도와 참여자 수</h2></div></div>
+              <div className="section-head"><div><h2>코드별 빈도와 참여자 수</h2></div></div>
               {study.codes.length ? <div className="table-wrap"><table className="data-table"><thead><tr><th>코드</th><th>코딩 문장 수</th><th>참여자 수</th><th>사용자 유형별 문장 수 / 참여자</th></tr></thead><tbody>{counts.map((count) => {
                 const code = study.codes.find((item) => item.id === count.codeId)!;
                 return <tr key={code.id}><td><span className="type-tag">{CATEGORY_LABELS[code.category]}</span> {code.name}</td><td><strong className="evidence-count">{count.occurrences}</strong></td><td><strong className="evidence-count">{count.participants}</strong></td><td>{count.byUserType.map((item) => `${item.userType}: ${item.occurrences}회 / ${item.participants}명`).join(" · ") || "—"}</td></tr>;
@@ -404,7 +404,7 @@ export default function QualitativePage({
               <p className="table-caption">코딩 문장 수는 코드가 부여된 문장 단위의 빈도입니다. 같은 참여자가 여러 문장을 말해도 참여자 수에는 한 번만 계산됩니다. 인터뷰 참여자 수는 전체 모집단을 대표하지 않습니다.</p>
             </section>
             <section className="analysis-panel response-list-panel">
-              <div className="section-head"><div><span className="eyebrow">ORIGINAL RESPONSES & ANNOTATIONS</span><h2>응답 · 추출 근거</h2></div>
+              <div className="section-head"><div><h2>응답 · 추출 근거</h2></div>
                 <div className="analysis-actions"><label className="search-box"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="응답 / 익명 ID 검색" /></label><select aria-label="응답 유형 필터" value={responseFilter} onChange={(event) => setResponseFilter(event.target.value as "all" | QualitativeResponseType)}><option value="all">모든 응답</option>{Object.entries(RESPONSE_TYPE_LABELS).filter(([value]) => value !== "standard").map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></div>
               </div>
               <div className="qual-response-list">{filteredResponses.map((response) => {
@@ -437,7 +437,7 @@ export default function QualitativePage({
         </>
       )}
       {!data.qualitativeStudies.length && <div className="small-empty">정성 분석이 없습니다. 제목과 원본 자료를 지정해 분석을 시작하세요.</div>}
-      {data.evidence.some((evidence) => evidence.qualitativeResponseId) && <div className="analysis-panel"><div className="section-head"><div><span className="eyebrow">PHASE 1 CONNECTIONS</span><h2>연결된 근거</h2></div></div>{data.evidence.filter((evidence) => evidence.qualitativeResponseId).map((evidence) => <div className="qual-linked-evidence" key={evidence.id}><p>{evidence.excerpt}</p><button className="text-button" onClick={() => {
+      {data.evidence.some((evidence) => evidence.qualitativeResponseId) && <div className="analysis-panel"><div className="section-head"><div><h2>연결된 근거</h2></div></div>{data.evidence.filter((evidence) => evidence.qualitativeResponseId).map((evidence) => <div className="qual-linked-evidence" key={evidence.id}><p>{evidence.excerpt}</p><button className="text-button" onClick={() => {
         const owner = data.qualitativeStudies.find((item) => item.responses.some((response) => response.id === evidence.qualitativeResponseId));
         if (owner) {
           setActiveStudyId(owner.id);

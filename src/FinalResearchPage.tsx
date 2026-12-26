@@ -513,11 +513,11 @@ export default function FinalResearchPage({
     <div className="page-heading">
       <div className="heading-index">15</div>
       <div className="heading-main">
-        <div className="eyebrow">FINAL RESEARCH / PHASE 3-2</div>
+        
         <h1>문제 정의에서 연구 보고서까지 연결합니다</h1>
         <p>근거와 요구사항은 원본 ID로 재사용합니다. 점수와 구조 점검은 사용자의 판단을 대신하지 않습니다.</p>
       </div>
-      <div className="heading-count"><strong>{String(data.finalProblemDefinitions.length + data.designStrategies.length + data.briefRequirements.length).padStart(2, "0")}</strong><span>RECORDS</span></div>
+      <div className="heading-count"><strong>{String(data.finalProblemDefinitions.length + data.designStrategies.length + data.briefRequirements.length).padStart(2, "0")}</strong><span>개 기록</span></div>
     </div>
     <div className="final-research-tabs" role="tablist" aria-label="최종 연구 단계">
       {TABS.map((item) => <button
@@ -533,7 +533,7 @@ export default function FinalResearchPage({
     <fieldset className="final-research-form" disabled={isExample}>
       {tab === "problem" && <div className="final-research-workspace">
         <section className="analysis-panel">
-          <div className="section-head"><div><span className="eyebrow">FINAL PROBLEM DEFINITION</span><h2>최종 문제 정의</h2></div>
+          <div className="section-head"><div><h2>최종 문제 정의</h2></div>
             {!isExample && <button type="button" className="button small-button" onClick={createDefinition}>＋ 정의 추가</button>}
           </div>
           {data.finalProblemDefinitions.length > 0 && <label className="field"><span>정의 기록</span><select value={definition?.id ?? ""} onChange={(event) => { setDefinitionId(event.target.value); setAlternativeId(""); }}>
@@ -546,7 +546,7 @@ export default function FinalResearchPage({
               <label className="field full-width"><span>최종 문제 정의</span><textarea rows={3} value={definition.statement} onChange={(event) => updateDefinition({ statement: event.target.value })} placeholder="누가, 어떤 맥락에서, 어떤 문제를 겪는지 기술합니다." /></label>
               <label className="field full-width"><span>범위·적용 조건</span><textarea rows={2} value={definition.scope} onChange={(event) => updateDefinition({ scope: event.target.value })} /></label>
             </div>
-            <div className="section-head final-subhead"><div><span className="eyebrow">ALTERNATIVES & COMPARISON</span><h2>문제 정의 대안</h2></div>
+            <div className="section-head final-subhead"><div><h2>문제 정의 대안</h2></div>
               {!isExample && <button type="button" className="button small-button" onClick={createAlternative}>＋ 대안 추가</button>}
             </div>
             {alternatives.map((item) => {
@@ -577,7 +577,7 @@ export default function FinalResearchPage({
               </article>;
             })}
             <section className="final-subsection">
-              <div className="section-head"><div><span className="eyebrow">EDITABLE COMPARISON CRITERIA</span><h2>대안 비교 기준</h2></div>
+              <div className="section-head"><div><h2>대안 비교 기준</h2></div>
                 {!isExample && <button type="button" className="button small-button" onClick={addProblemCriterion}>＋ 기준 추가</button>}
               </div>
               {data.problemComparisonCriteria.map((criterion) => <div className="final-criterion-row" key={criterion.id}>
@@ -587,7 +587,7 @@ export default function FinalResearchPage({
               {alternatives.length > 0 && <div className="final-comparison-grid">{alternatives.map((item) => <div key={item.id}><strong>{item.title || "대안"}</strong>{data.problemComparisonCriteria.map((criterion) => <label className="field" key={criterion.id}><span>{criterion.name}</span><select value={item.comparisonScores[criterion.id] ?? ""} onChange={(event) => updateAlternative(item, { comparisonScores: { ...item.comparisonScores, [criterion.id]: event.target.value ? Number(event.target.value) : null } })}><option value="">미입력</option>{[1, 2, 3, 4, 5].map((score) => <option value={score} key={score}>{score}</option>)}</select></label>)}</div>)}</div>}
             </section>
             {!isExample && <section className="final-subsection">
-              <div className="section-head"><div><span className="eyebrow">APPEND-ONLY HISTORY</span><h2>문제 정의 변경 이력</h2></div></div>
+              <div className="section-head"><div><h2>문제 정의 변경 이력</h2></div></div>
               <div className="final-inline-form"><label className="field"><span>기록 사유</span><input value={revisionReason} onChange={(event) => setRevisionReason(event.target.value)} placeholder="예: 현장 조사 후 범위 조정" /></label><button type="button" className="button" onClick={saveProblemRevision}>현재 정의 기록</button></div>
               <ol className="final-version-list">{data.problemDefinitionRevisions.filter((item) => item.definitionId === definition.id).sort((left, right) => right.version - left.version).map((item) => <li key={item.id}><strong>v{item.version}</strong><span>{item.reason || "사유 미기록"}</span><time>{new Date(item.createdAt).toLocaleString()}</time></li>)}</ol>
             </section>}
@@ -597,7 +597,7 @@ export default function FinalResearchPage({
 
       {tab === "strategy" && <div className="final-research-workspace">
         <section className="analysis-panel">
-          <div className="section-head"><div><span className="eyebrow">DESIGN STRATEGY</span><h2>설계 전략 대안</h2></div>
+          <div className="section-head"><div><h2>설계 전략 대안</h2></div>
             {!isExample && <button type="button" className="button small-button" onClick={addStrategy}>＋ 전략 추가</button>}
           </div>
           {data.designStrategies.length > 0 && <label className="field"><span>전략 대안</span><select value={strategy?.id ?? ""} onChange={(event) => setStrategyId(event.target.value)}>{data.designStrategies.map((item) => <option key={item.id} value={item.id}>{item.title} · {STRATEGY_STATUS[item.status]}</option>)}</select></label>}
@@ -631,7 +631,7 @@ export default function FinalResearchPage({
             </div>
           </>}
           <div className="final-subsection">
-            <div className="section-head"><div><span className="eyebrow">WEIGHTED CRITERIA</span><h2>편집 가능한 평가 기준</h2><p className="table-caption">필수 근거가 누락되면 비교 점수는 미완료로 유지됩니다.</p></div>
+            <div className="section-head"><div><h2>편집 가능한 평가 기준</h2><p className="table-caption">필수 근거가 누락되면 비교 점수는 미완료로 유지됩니다.</p></div>
               {!isExample && <button type="button" className="button small-button" onClick={addStrategyCriterion}>＋ 기준 추가</button>}
             </div>
             {data.strategyCriteria.map((criterion) => <div className="final-criterion-row" key={criterion.id}>
@@ -659,7 +659,7 @@ export default function FinalResearchPage({
 
       {tab === "brief" && <div className="final-research-workspace">
         <section className="analysis-panel">
-          <div className="section-head"><div><span className="eyebrow">DESIGN BRIEF</span><h2>추적 가능한 디자인 요구사항</h2><p className="table-caption">자동 생성된 REQ ID는 편집할 수 없으며, 원본 관계를 바꾸어도 유지됩니다.</p></div></div>
+          <div className="section-head"><div><h2>추적 가능한 디자인 요구사항</h2><p className="table-caption">자동 생성된 REQ ID는 편집할 수 없으며, 원본 관계를 바꾸어도 유지됩니다.</p></div></div>
           {!isExample && <form className="final-inline-form" onSubmit={(event) => { event.preventDefault(); addRequirement(); }}>
             <label className="field"><span>새 요구사항</span><input value={newRequirementTitle} onChange={(event) => setNewRequirementTitle(event.target.value)} placeholder="예: 대기 중 시야와 프라이버시 조절" required /></label>
             <button type="submit" className="button primary">＋ 요구사항 추가</button>
@@ -717,7 +717,7 @@ export default function FinalResearchPage({
         </section>
 
         <section className="analysis-panel report-panel">
-          <div className="section-head"><div><span className="eyebrow">RESEARCH REPORT · VERSIONED</span><h2>연구 보고서</h2></div>
+          <div className="section-head"><div><h2>연구 보고서</h2></div>
             {!isExample && <button type="button" className="button small-button" onClick={addReport}>＋ 보고서 추가</button>}
           </div>
           {data.researchReports.length > 0 && <label className="field"><span>보고서</span><select value={report?.id ?? ""} onChange={(event) => setReportId(event.target.value)}>{data.researchReports.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
@@ -769,7 +769,7 @@ export default function FinalResearchPage({
             </div>
             {!isExample && <button type="button" className="button" onClick={addSection}>＋ 보고서 섹션</button>}
             <section className="final-subsection">
-              <div className="section-head"><div><span className="eyebrow">IMMUTABLE VERSIONS</span><h2>버전 이력</h2></div><span className="count-chip">{data.reportVersions.filter((item) => item.reportId === report.id).length}</span></div>
+              <div className="section-head"><div><h2>버전 이력</h2></div><span className="count-chip">{data.reportVersions.filter((item) => item.reportId === report.id).length}</span></div>
               {latestReportVersion && <p className="table-caption">최신 스냅샷 v{latestReportVersion.version} · {new Date(latestReportVersion.createdAt).toLocaleString()} · 스냅샷 이후 내용 변경은 위 상태에 표시됩니다.</p>}
               {data.reportVersions.filter((item) => item.reportId === report.id).sort((left, right) => right.version - left.version).map((item) => <details className="report-version" key={item.id}><summary>v{item.version} · {new Date(item.createdAt).toLocaleString()}</summary><pre>{item.snapshot}</pre></details>)}
             </section>
