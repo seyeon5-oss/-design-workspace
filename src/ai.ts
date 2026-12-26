@@ -92,7 +92,7 @@ function friendlyError(status: number, message: string): string {
 const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
 const TIMEOUT_MS = 45000;
 
-async function callGemini(prompt: string, useSearch: boolean, model = getModel()): Promise<AiReply> {
+async function callGemini(prompt: string, useSearch: boolean, model = getModel(), temperature?: number): Promise<AiReply> {
   const key = cleanKey(getApiKey());
   if (!key) throw new AiError("먼저 설정에서 API 키를 넣어 주세요.");
   if (!looksLikeKey(key)) throw new AiError("API 키가 잘못 붙여졌어요. 설정에서 키를 다시 붙여 넣어 주세요.");
@@ -100,6 +100,7 @@ async function callGemini(prompt: string, useSearch: boolean, model = getModel()
     contents: [{ role: "user", parts: [{ text: prompt }] }],
   };
   if (useSearch) body.tools = [{ google_search: {} }];
+  if (temperature !== undefined) body.generationConfig = { temperature };
   const controller = new AbortController();
   const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
   let response: Response;
@@ -140,7 +141,7 @@ function retryable(error: unknown): boolean {
   return status === 400 || status === 403 || status === 404 || status === 429 || status >= 500;
 }
 
-export async function ask(prompt: string, wantSearch: boolean): Promise<AiReply> {
+export async function ask(prompt: string, wantSearch: boolean, temperature?: number): Promise<AiReply> {
   const models = [getModel(), ...FALLBACK_MODELS.filter((model) => model !== getModel())];
   const attempts: [string, boolean][] = [];
   models.forEach((model, index) => {
@@ -150,7 +151,7 @@ export async function ask(prompt: string, wantSearch: boolean): Promise<AiReply>
   let lastError: unknown = new AiError("AI 요청에 실패했어요.");
   for (const [model, search] of attempts) {
     try {
-      return await callGemini(prompt, search, model);
+      return await callGemini(prompt, search, model, temperature);
     } catch (error) {
       lastError = error;
       if (!retryable(error)) throw error;
@@ -240,15 +241,31 @@ export async function scoreCandidate(
     candidate.feasibility && `실현 가능성 메모: ${candidate.feasibility}`,
   ].filter(Boolean).join("\n");
   const prompt = [
-    "너는 실내디자인 졸업작품 주제를 평가하는 지도교수야.",
-    "아래 사회문제를 각 기준마다 1~5점으로 평가해. 5점이 가장 좋음.",
-    "실내디자인(공간)으로 다루는 졸업작품이라는 점을 고려해.",
+    "너는 실내디자인 졸업작품 주제를 심사하는 깐깐한 지도교수야. 칭찬보다 냉정한 평가가 목적이야.",
+    "아래 사회문제를 기준마다 하나씩 따져서 1~5점을 매겨.",
+    "",
+    "[채점 규칙]",
+    "- 3점이 보통이다. 4점은 분명한 근거가 있을 때만, 5점은 아주 예외적일 때만 준다.",
+    "- 학생이 적은 정보만 근거로 삼아라. 정보가 비어 있거나 막연하면 그 항목은 2~3점으로 깎는다.",
+    "- 주제가 넓고 막연하면(대상·장소·규모가 안 정해짐) 감점한다.",
+    "- 각 기준마다 먼저 '좋은 점'과 '약한 점'을 하나씩 찾고, 그다음 점수를 정한다.",
+    "",
+    "[기준별 판단 포인트]",
+    "- 사회적 영향: 영향받는 사람이 얼마나 많고 구체적인가, 피해가 실제로 확인되는가",
+    "- 시급성: 지금 해결해야 할 이유(증가 추세, 정책 공백 등)가 있는가",
+    "- 공간 개입 가능성: 공간 디자인으로 바꿀 수 있는 부분이 분명한가, 아니면 제도·돈·프로그램 문제에 가까운가",
+    "- 실현 가능성: 졸업작품 범위(대지·규모·자료 확보) 안에서 구체적으로 풀 수 있는가",
+    "- 그 밖의 기준은 이름 뜻 그대로 판단",
+    "",
+    "[학생이 적은 내용]",
     info,
+    "",
     `기준: ${criteria.map((criterion, index) => `${index + 1}. ${criterion.name}`).join(", ")}`,
-    "이유는 쉬운 한국어로 한 문장. 아래 JSON 배열만 출력해. 기준 순서대로.",
-    '[{"criterion":"기준 이름","score":3,"reason":"이유"}]',
+    "",
+    "아래 JSON 배열만 출력해. 기준 순서대로. 문장은 쉬운 한국어로 짧게.",
+    '[{"criterion":"기준 이름","good":"좋은 점","weak":"약한 점","score":3}]',
   ].join("\n");
-  const reply = await ask(prompt, false);
+  const reply = await ask(prompt, false, 0.2);
   const match = reply.text.match(/\[[\s\S]*\]/);
   if (!match) throw new AiError("AI가 점수를 정리하지 못했어요. 다시 눌러 주세요.");
   let raw: unknown;
@@ -264,7 +281,9 @@ export async function scoreCandidate(
     const item = items.find((entry) => entry && entry.criterion === criterion.name) ?? items[index];
     const score = Math.round(Number(item?.score));
     if (score >= 1 && score <= 5) {
-      result[criterion.id] = { score, reason: typeof item?.reason === "string" ? item.reason.trim() : "" };
+      const text = (key: string) => (typeof item?.[key] === "string" ? (item[key] as string).trim() : "");
+      const reason = [text("good") && `좋은 점: ${text("good")}`, text("weak") && `약한 점: ${text("weak")}`, text("reason")].filter(Boolean).join("\n");
+      result[criterion.id] = { score, reason };
     }
   });
   if (!Object.keys(result).length) throw new AiError("AI가 점수를 정리하지 못했어요. 다시 눌러 주세요.");
