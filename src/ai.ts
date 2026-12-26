@@ -610,3 +610,32 @@ export async function extractEvidence(text: string, sourceTitle: string, questio
   if (!list.length) throw fail();
   return list;
 }
+
+// ---------- 분석 단계 공통 ----------
+export async function aiJson(prompt: string, kind: "array" | "object"): Promise<unknown> {
+  const reply = await ask(prompt, false, 0.2);
+  const match = reply.text.match(kind === "array" ? /\[[\s\S]*\]/ : /\{[\s\S]*\}/);
+  const fail = () => new AiError("AI가 결과를 정리하지 못했어요. 다시 눌러 주세요.");
+  if (!match) throw fail();
+  try {
+    const value = JSON.parse(match[0]);
+    if (kind === "array" ? !Array.isArray(value) : !value || typeof value !== "object" || Array.isArray(value)) throw fail();
+    return value;
+  } catch {
+    throw fail();
+  }
+}
+
+export const CRITIC = "너는 실내디자인 졸업작품 리서치를 심사하는 매우 비판적인 지도교수야. 듣기 좋은 말은 하지 마. 학생이 준 자료 밖의 사실을 지어내지 마. 쉬운 한국어로 짧게 써.";
+
+export function asText(value: unknown): string {
+  return typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
+}
+
+export function asList(value: unknown): string[] {
+  return Array.isArray(value) ? value.map(asText).filter(Boolean) : [];
+}
+
+export function asIndexes(value: unknown, max: number): number[] {
+  return Array.isArray(value) ? [...new Set(value.map(Number).filter((item) => Number.isInteger(item) && item >= 1 && item <= max))] : [];
+}
