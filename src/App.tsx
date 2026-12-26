@@ -4,11 +4,13 @@ import {
   defaultWorkspace,
   evaluateCandidate,
   removeCandidate,
+  removeEvidence,
   removeQuestion,
   removeSource,
   validateAndReadBackup,
 } from "./domain";
 import { exampleWorkspace } from "./sampleData";
+import AnalysisPage from "./AnalysisPage";
 import QuantitativePage from "./QuantitativePage";
 import QualitativePage from "./QualitativePage";
 import { loadWorkspace, saveWorkspace } from "./storage";
@@ -28,7 +30,7 @@ import type {
   WorkspaceData,
 } from "./types";
 
-type Module = "issues" | "questions" | "sources" | "evidence" | "quantitative" | "qualitative";
+type Module = "issues" | "questions" | "sources" | "evidence" | "quantitative" | "qualitative" | "affinity" | "causes" | "insights" | "spatial";
 type Dataset = "project" | "example";
 
 const MODULES: { id: Module; label: string; english: string; number: string }[] = [
@@ -38,6 +40,10 @@ const MODULES: { id: Module; label: string; english: string; number: string }[] 
   { id: "evidence", label: "근거 · 주장", english: "EVIDENCE & CLAIM", number: "04" },
   { id: "quantitative", label: "정량 분석", english: "QUANTITATIVE", number: "05" },
   { id: "qualitative", label: "정성 분석", english: "QUALITATIVE", number: "06" },
+  { id: "affinity", label: "어피니티 맵", english: "AFFINITY MAPPING", number: "07" },
+  { id: "causes", label: "원인·구조 분석", english: "CAUSE ANALYSIS", number: "08" },
+  { id: "insights", label: "인사이트 맵", english: "INSIGHT MAPPING", number: "09" },
+  { id: "spatial", label: "공간 개입 검토", english: "SPATIAL OPPORTUNITY", number: "10" },
 ];
 
 const SOURCE_TYPES: SourceType[] = ["논문", "기사", "통계", "보고서", "인터뷰", "설문", "현장 조사", "공간 사례"];
@@ -499,6 +505,16 @@ function App() {
                 navigateToSource={navigateToSource}
               />
             )}
+            {(["affinity", "causes", "insights", "spatial"] as const).includes(module as "affinity" | "causes" | "insights" | "spatial") && (
+              <AnalysisPage
+                data={data}
+                updateData={updateData}
+                section={module as "affinity" | "causes" | "insights" | "spatial"}
+                isExample={isExample}
+                navigateToSource={navigateToSource}
+                navigateToQualResponse={navigateToQualResponse}
+              />
+            )}
           </section>
           <aside className="detail-panel">
             <DetailPanel data={data} module={module} selected={selected} navigateToSource={navigateToSource} navigateToQualResponse={navigateToQualResponse} />
@@ -860,7 +876,7 @@ function SourcePage({
                 <td><Status tone={source.verification}>{VERIFICATION_LABELS[source.verification]}</Status></td>
                 {!isExample && <td className="row-actions"><button className="text-button" onClick={(event) => { event.stopPropagation(); openEditor(source.id); }}>수정</button><button className="text-button danger-text" onClick={(event) => {
                   event.stopPropagation();
-                  if (window.confirm(`자료를 삭제할까요?\n하위 근거 ${evidenceCount}개와 주장 연결이 함께 삭제됩니다.`)) {
+                  if (window.confirm(`자료를 삭제할까요?\n하위 근거 ${evidenceCount}개와 연결된 주장·분석 보드의 근거 참조가 함께 삭제됩니다.`)) {
                     updateData((current) => removeSource(current, source.id));
                     if (selectedId === source.id) setSelectedId("");
                   }
@@ -1008,7 +1024,7 @@ function EvidencePage({
                 {!isExample && <div className="record-actions"><button className="text-button" onClick={(event) => { event.stopPropagation(); openEvidenceEditor(evidence.id); }}>수정</button><button className="text-button danger-text" onClick={(event) => {
                   event.stopPropagation();
                   if (window.confirm("이 근거와 연결된 주장 관계를 함께 삭제할까요?")) {
-                    updateData((current) => ({ ...current, evidence: current.evidence.filter((item) => item.id !== evidence.id), claimEvidenceLinks: current.claimEvidenceLinks.filter((link) => link.evidenceId !== evidence.id) }));
+                    updateData((current) => removeEvidence(current, evidence.id));
                     if (selectedId === evidence.id) setSelectedId("");
                   }
                 }}>삭제</button></div>}
