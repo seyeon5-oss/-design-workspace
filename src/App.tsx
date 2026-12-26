@@ -227,7 +227,7 @@ function App() {
   const [workspace, setWorkspace] = useState<WorkspaceData>(() => defaultWorkspace());
   const [examples, setExamples] = useState<WorkspaceData | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
-  const [openStages, setOpenStages] = useState<string[]>([STAGES[0].id]);
+  const [lastInStage, setLastInStage] = useState<Record<string, WorkModule>>({});
   const [dataset, setDataset] = useState<Dataset>("project");
   const [module, setModule] = useState<Module>("home");
   const [loading, setLoading] = useState(true);
@@ -351,6 +351,7 @@ function App() {
   }
 
   function chooseModule(next: Module) {
+    if (next !== "home") setLastInStage((current) => ({ ...current, [stageOf(next).id]: next }));
     setModule(next);
     setSelectedId("");
     setEditorOpen(false);
@@ -413,30 +414,16 @@ function App() {
           <span className="nav-home-icon" aria-hidden="true">⌂</span>
           <span>홈</span>
         </button>
-        <nav className="stage-nav" aria-label="리서치 단계">
+        <nav className="stage-nav simple" aria-label="리서치 단계">
           {STAGES.map((stage, stageIndex) => {
             const progress = stageProgress(stage, data);
             const current = module !== "home" && stageOf(module).id === stage.id;
-            const open = current || openStages.includes(stage.id);
             return (
-              <div className={open ? "stage-group open" : "stage-group closed"} key={stage.id}>
-                <button className="stage-title" aria-expanded={open} onClick={() => setOpenStages((list) => list.includes(stage.id) ? list.filter((id) => id !== stage.id) : [...list, stage.id])}>
-                  <span className="stage-step">{stageIndex + 1}</span>
-                  <strong>{stage.label}</strong>
-                  <small>{progress.done}/{progress.total}</small>
-                  <span className="stage-caret" aria-hidden="true">{open ? "▾" : "▸"}</span>
-                </button>
-                {open && stage.modules.map((id) => {
-                  const count = moduleCount(id, data);
-                  return (
-                    <button className={module === id ? "nav-item active" : "nav-item"} key={id} onClick={() => chooseModule(id)} aria-current={module === id ? "page" : undefined}>
-                      <span className={count ? "nav-check done" : "nav-check"} aria-hidden="true">{count ? "✓" : ""}</span>
-                      <span className="nav-label">{MODULE_INFO[id].label}</span>
-                      {count > 0 && <span className="nav-count" aria-label={`${count}개 기록`}>{count}</span>}
-                    </button>
-                  );
-                })}
-              </div>
+              <button key={stage.id} className={current ? "stage-link active" : "stage-link"} aria-current={current ? "page" : undefined} onClick={() => chooseModule(lastInStage[stage.id] ?? stage.modules[0])}>
+                <span className={progress.done === progress.total ? "stage-step done" : "stage-step"}>{progress.done === progress.total ? "✓" : stageIndex + 1}</span>
+                <span className="stage-link-text"><strong>{stage.label}</strong><small>{stage.summary}</small></span>
+                <span className="stage-link-count">{progress.done}/{progress.total}</span>
+              </button>
             );
           })}
         </nav>
@@ -496,6 +483,14 @@ function App() {
                 onLoadExamples={loadExamples}
               />
             )}
+            {module !== "home" && <div className="stage-tabs" role="tablist" aria-label={`${stageOf(module).label} 세부 단계`}>
+              {stageOf(module).modules.map((id) => {
+                const count = moduleCount(id, data);
+                return <button key={id} role="tab" aria-selected={module === id} className={module === id ? "stage-tab active" : "stage-tab"} onClick={() => chooseModule(id)}>
+                  {count > 0 && <span className="stage-tab-check" aria-hidden="true">✓</span>}{MODULE_INFO[id].label}{count > 0 && <span className="stage-tab-count">{count}</span>}
+                </button>;
+              })}
+            </div>}
             {module !== "home" && <TaskGuide module={module} data={data} isExample={isExample} onStart={() => startFirstEntry(module)} />}
             {module === "issues" && (
               <IssuePage

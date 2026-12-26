@@ -306,7 +306,7 @@ export default function QualitativePage({
       <div className="page-heading">
         <div className="heading-index">06</div>
         <div className="heading-main"><div className="eyebrow">정성 분석</div><h1>응답에서 의미와 예외를 찾습니다</h1><p>익명 참여자, 원문 응답, 다중 코드와 추출 근거를 연결합니다. 빈도는 코딩된 문장 수, 참여자 수는 고유 ID 수로 구분합니다.</p></div>
-        <div className="heading-count"><strong>{String(data.qualitativeStudies.length).padStart(2, "0")}</strong><span>STUDIES</span></div>
+        <div className="heading-count"><strong>{String(data.qualitativeStudies.length).padStart(2, "0")}</strong><span>개 분석</span></div>
       </div>
       {!isExample && <form className="analysis-panel study-create-form" onSubmit={addStudy}>
         <div className="section-head"><div><h2>인터뷰·관찰 자료 시작</h2></div></div>

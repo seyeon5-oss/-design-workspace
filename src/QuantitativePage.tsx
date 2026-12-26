@@ -388,7 +388,7 @@ export default function QuantitativePage({
       <div className="page-heading">
         <div className="heading-index">05</div>
         <div className="heading-main"><div className="eyebrow">정량 분석</div><h1>데이터에서 패턴을 확인합니다</h1><p>원본과 가공 데이터를 구분하고, 결측값을 유지한 채 통계와 비교 그래프를 확인합니다.</p></div>
-        <div className="heading-count"><strong>{String(data.quantitativeDatasets.length).padStart(2, "0")}</strong><span>DATASETS</span></div>
+        <div className="heading-count"><strong>{String(data.quantitativeDatasets.length).padStart(2, "0")}</strong><span>개 데이터</span></div>
       </div>
       {!isExample && (
         <section className="analysis-panel">
