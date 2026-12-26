@@ -8,6 +8,8 @@ import {
   findSourcesPrompt,
   getApiKey,
   getModel,
+  cleanKey,
+  looksLikeKey,
   parseFoundSources,
   projectContext,
   setApiKey,
@@ -60,7 +62,14 @@ export default function AiAssistant({ data, isExample, onClose, onAddSources }: 
 
   function saveSettings(event: FormEvent) {
     event.preventDefault();
-    if (keyDraft.trim()) setApiKey(keyDraft);
+    if (keyDraft.trim()) {
+      if (!looksLikeKey(cleanKey(keyDraft)) || /[^\sA-Za-z0-9._-]/.test(keyDraft.trim())) {
+        setError("키가 아닌 글자가 섞여 있어요. Google AI Studio에서 '키 복사'를 다시 누르고 붙여 넣어 주세요.");
+        return;
+      }
+      setError("");
+      setApiKey(keyDraft);
+    }
     setModel(modelDraft || DEFAULT_MODEL);
     setKeyDraft("");
     const ok = !!getApiKey();
@@ -137,7 +146,7 @@ export default function AiAssistant({ data, isExample, onClose, onAddSources }: 
               <li>나온 키를 복사해서 아래에 붙여 넣기</li>
             </ol>
             <label className="field"><span>API 키 {hasKey && <em className="ai-ok">✓ 저장돼 있음</em>}</span>
-              <input type="password" autoComplete="off" value={keyDraft} onChange={(event) => setKeyDraft(event.target.value)} placeholder={hasKey ? "바꿀 때만 새로 붙여 넣기" : "AIza로 시작하는 키"} />
+              <input type="password" autoComplete="off" value={keyDraft} onChange={(event) => setKeyDraft(event.target.value)} placeholder={hasKey ? "바꿀 때만 새로 붙여 넣기" : "복사한 키를 Ctrl+V로 붙여 넣기"} />
             </label>
             <details className="more-fields">
               <summary>더 보기 <small>모델 이름</small></summary>

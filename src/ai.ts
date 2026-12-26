@@ -30,8 +30,17 @@ export function getApiKey(): string {
   return safeGet(KEY_STORAGE);
 }
 
+// 키에 들어갈 수 있는 글자만 남긴다 (영문·숫자·. _ -)
+export function cleanKey(value: string): string {
+  return value.replace(/[^A-Za-z0-9._-]/g, "");
+}
+
+export function looksLikeKey(value: string): boolean {
+  return /^[A-Za-z0-9._-]{30,}$/.test(value);
+}
+
 export function setApiKey(value: string) {
-  safeSet(KEY_STORAGE, value.trim());
+  safeSet(KEY_STORAGE, cleanKey(value));
 }
 
 export function getModel(): string {
@@ -81,8 +90,9 @@ function friendlyError(status: number, message: string): string {
 }
 
 async function callGemini(prompt: string, useSearch: boolean): Promise<AiReply> {
-  const key = getApiKey();
-  if (!key) throw new AiError("먼저 API 키를 넣어 주세요.");
+  const key = cleanKey(getApiKey());
+  if (!key) throw new AiError("먼저 설정에서 API 키를 넣어 주세요.");
+  if (!looksLikeKey(key)) throw new AiError("API 키가 잘못 붙여졌어요. 설정에서 키를 다시 붙여 넣어 주세요.");
   const body: Record<string, unknown> = {
     contents: [{ role: "user", parts: [{ text: prompt }] }],
   };
