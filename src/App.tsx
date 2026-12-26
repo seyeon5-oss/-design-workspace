@@ -22,6 +22,7 @@ import AiAssistant from "./AiAssistant";
 import AiQuestions from "./AiQuestions";
 import AiSourceFill from "./AiSourceFill";
 import AiEvidence from "./AiEvidence";
+import AiStagePanel from "./AiStagePanel";
 import { getApiKey, reviewClaim, reviewSource, scoreCandidate, sourceReviewText, type ClaimReview } from "./ai";
 import { loadWorkspace, saveWorkspace } from "./storage";
 import HomePage, { GlobalSearch, GlossaryList, StepNav, TaskGuide } from "./HomePage";
@@ -494,6 +495,7 @@ function App() {
               })}
             </div>}
             {module !== "home" && <TaskGuide module={module} data={data} isExample={isExample} onStart={() => startFirstEntry(module)} />}
+            {module !== "home" && <AiStagePanel key={module} module={module} data={data} updateData={updateData} isExample={isExample} />}
             {module === "issues" && (
               <IssuePage
                 data={data}

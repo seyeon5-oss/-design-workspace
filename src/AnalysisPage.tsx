@@ -58,7 +58,7 @@ const DIAGRAM_LABELS: Record<CauseDiagramType, string> = {
   stakeholder: "이해관계자 관계도",
   "user-space": "사용자·공간 환경 관계도",
 };
-const NODE_LABELS: Record<CauseNodeKind, string> = {
+export const NODE_LABELS: Record<CauseNodeKind, string> = {
   problem: "핵심 문제",
   cause: "원인",
   effect: "결과",
@@ -69,7 +69,7 @@ const NODE_LABELS: Record<CauseNodeKind, string> = {
   need: "미충족 요구",
   other: "기타",
 };
-const RELATION_LABELS: Record<CauseRelation, string> = {
+export const RELATION_LABELS: Record<CauseRelation, string> = {
   causes: "원인이 됨",
   contributes: "기여함",
   influences: "영향을 줌",

@@ -416,3 +416,6 @@ button.stage-title:hover { background: var(--color-primary-soft, #eaf0fe); }
 .ai-bad { color: #b4471f; font-weight: 700; }
 .ai-value { font-style: normal; margin-left: auto; background: #eef3ff; color: var(--color-primary-strong, #3e5fcf); border-radius: 999px; padding: 1px 10px; font-weight: 700; }
 .ai-q-step span.ai-ok, .ai-q-step span.ai-bad { width: auto; height: auto; background: none; border-radius: 0; display: inline; }
+.ai-bullets { font-size: 13px; line-height: 1.6; }
+.ai-bullets b { display: block; color: #3d4660; margin-bottom: 2px; }
+.ai-bullets ul { margin: 0; padding-left: 18px; }
