@@ -5,7 +5,7 @@ import type { SourceType, WorkspaceData } from "./types";
 
 const KEY_STORAGE = "rw-gemini-key";
 const MODEL_STORAGE = "rw-gemini-model";
-export const DEFAULT_MODEL = "gemini-3.8-flash";
+export const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
 export const SOURCE_TYPE_LIST: SourceType[] = ["논문", "기사", "통계", "보고서", "인터뷰", "설문", "현장 조사", "공간 사례"];
 
@@ -89,7 +89,7 @@ function friendlyError(status: number, message: string): string {
   return message || "AI 요청에 실패했어요.";
 }
 
-const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
+const FALLBACK_MODELS = ["gemini-3.1-flash-lite", "gemini-3.8-flash"];
 const TIMEOUT_MS = 45000;
 
 async function callGemini(prompt: string, useSearch: boolean, model = getModel()): Promise<AiReply> {
