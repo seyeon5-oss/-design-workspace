@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export interface Entity {
   id: string;
@@ -252,6 +252,138 @@ export interface SpatialOpportunity extends Entity {
   limitations: string;
 }
 
+export type CaseEffectVerification = "not-assessed" | "reported" | "partially-verified" | "verified" | "disputed";
+export type CaseComparisonKind = "numeric" | "qualitative";
+
+export interface CaseStudy extends Entity {
+  title: string;
+  location: string;
+  country: string;
+  year: string;
+  designer: string;
+  projectType: string;
+  description: string;
+  context: string;
+  users: string;
+  problem: string;
+  intervention: string;
+  siteConditions: string;
+  spatialProgram: string;
+  spatialOrganization: string;
+  accessAndCirculation: string;
+  environmentalDesign: string;
+  spatialAnalysis: string;
+  policyContext: string;
+  operationModel: string;
+  fundingModel: string;
+  managementMaintenance: string;
+  nonSpatialConstraints: string;
+  nonSpatialAnalysis: string;
+  reportedEffects: string;
+  verifiedEffects: string;
+  effectVerification: CaseEffectVerification;
+  verificationMethod: string;
+  evidenceIds: string[];
+  visualSimilarity: number | null;
+  visualSimilarityRationale: string;
+  problemSolutionSimilarity: number | null;
+  problemSolutionSimilarityRationale: string;
+  sourceIds: string[];
+  comparisonScores: Record<string, number | string | null>;
+}
+
+export interface CaseStudyAsset extends Entity {
+  caseStudyId: string;
+  fileName: string;
+  mediaType: string;
+  sizeBytes: number;
+  dataUrl: string;
+  kind: "image" | "drawing";
+}
+
+export interface CaseComparisonCriterion extends Entity {
+  name: string;
+  kind: CaseComparisonKind;
+  weight: number;
+}
+
+export type ArgumentNodeKind = "claim" | "evidence" | "insight" | "spatial-opportunity" | "counterargument" | "other";
+export type ArgumentSourceKind = "claim" | "evidence" | "insight" | "spatial-opportunity";
+export type ArgumentReferenceRelation = "supports" | "opposes" | "qualifies" | "contextualizes" | "questions" | "derives-from";
+export type ArgumentRelation = "supports" | "rebuts" | "qualifies" | "depends-on" | "leads-to" | "contradicts" | "responds-to";
+
+export interface ArgumentMap extends Entity {
+  title: string;
+}
+
+export interface ArgumentMapNode extends Entity {
+  mapId: string;
+  kind: ArgumentNodeKind;
+  text: string;
+  x: number;
+  y: number;
+}
+
+export interface ArgumentMapReference extends Entity {
+  mapId: string;
+  nodeId: string;
+  sourceKind: ArgumentSourceKind;
+  sourceId: string;
+  relation: ArgumentReferenceRelation;
+}
+
+export interface ArgumentMapEdge extends Entity {
+  mapId: string;
+  sourceNodeId: string;
+  targetNodeId: string;
+  relation: ArgumentRelation;
+  rationale: string;
+}
+
+export type LogicReviewStage = "case-study" | "argument-map" | "counterargument";
+export type LogicReviewStatus = "not-reviewed" | "in-review" | "reviewed" | "needs-revision";
+
+export interface LogicReview extends Entity {
+  stage: LogicReviewStage;
+  targetId: string | null;
+  status: LogicReviewStatus;
+  reviewNotes: string;
+  userChecks: {
+    evidenceReviewed: boolean;
+    sourceReviewed: boolean;
+    causalityReviewed: boolean;
+    referencesResolved: boolean;
+    spatialRelevanceReviewed: boolean;
+    counterargumentsReviewed: boolean;
+  };
+}
+
+export type ClaimRevisionDisposition = "maintained" | "modified" | "suspended" | "withdrawn";
+export type CounterargumentReviewStatus = "unreviewed" | "in-review" | "reviewed" | "needs-verification";
+export type CounterargumentImpact = "unknown" | "low" | "moderate" | "high";
+
+export interface Counterargument extends Entity {
+  claimId: string | null;
+  targetClaim: string;
+  designProposal: string;
+  opposingEvidenceIds: string[];
+  stakeholderPerspective: string;
+  alternativeCause: string;
+  nonSpatialSolution: string;
+  caseStudyIds: string[];
+  applicableConditions: string;
+  reviewStatus: CounterargumentReviewStatus;
+  verificationNeeds: string;
+  impact: CounterargumentImpact;
+}
+
+export interface ClaimRevision extends Entity {
+  counterargumentId: string;
+  claimText: string;
+  disposition: ClaimRevisionDisposition;
+  rationale: string;
+}
+
 export interface WorkspaceData {
   schemaVersion: number;
   criteria: EvaluationCriterion[];
@@ -271,6 +403,16 @@ export interface WorkspaceData {
   insights: Insight[];
   insightEvidenceLinks: InsightEvidenceLink[];
   spatialOpportunities: SpatialOpportunity[];
+  caseStudies: CaseStudy[];
+  caseStudyAssets: CaseStudyAsset[];
+  caseComparisonCriteria: CaseComparisonCriterion[];
+  argumentMaps: ArgumentMap[];
+  argumentMapNodes: ArgumentMapNode[];
+  argumentMapReferences: ArgumentMapReference[];
+  argumentMapEdges: ArgumentMapEdge[];
+  logicReviews: LogicReview[];
+  counterarguments: Counterargument[];
+  claimRevisions: ClaimRevision[];
 }
 
 export interface BackupFile {
