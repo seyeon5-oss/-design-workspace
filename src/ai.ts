@@ -168,29 +168,43 @@ export function projectContext(data: WorkspaceData): string {
   return lines.length ? lines.join("\n") : "아직 입력한 내용이 없음";
 }
 
-export interface FoundSource {
-  title: string;
-  type: SourceType;
-  publisher: string;
-  publishedAt: string;
-  url: string;
-  summary: string;
+// 실제로 있는 검색 사이트만 쓴다. AI는 검색어와 사이트만 고르고, 자료 자체는 지어내지 않는다.
+export const SEARCH_SITES = {
+  kosis: { name: "KOSIS 국가통계포털", kind: "통계", url: (q: string) => `https://kosis.kr/search/search.do?query=${encodeURIComponent(q)}` },
+  seoul: { name: "서울 열린데이터광장", kind: "통계", url: (q: string) => `https://data.seoul.go.kr/dataList/datasetList.do?searchValue=${encodeURIComponent(q)}` },
+  riss: { name: "RISS 학술연구정보", kind: "논문", url: (q: string) => `https://www.riss.kr/search/Search.do?isDetailSearch=N&searchGubun=true&viewYn=OP&query=${encodeURIComponent(q)}` },
+  dbpia: { name: "DBpia 논문", kind: "논문", url: (q: string) => `https://www.dbpia.co.kr/search/topSearch?searchOption=all&query=${encodeURIComponent(q)}` },
+  scholar: { name: "구글 학술검색", kind: "논문", url: (q: string) => `https://scholar.google.com/scholar?q=${encodeURIComponent(q)}` },
+  news: { name: "네이버 뉴스", kind: "기사", url: (q: string) => `https://search.naver.com/search.naver?where=news&query=${encodeURIComponent(q)}` },
+  policy: { name: "정책브리핑", kind: "보고서", url: (q: string) => `https://www.korea.kr/search/searchList.do?srchWord=${encodeURIComponent(q)}` },
+  archdaily: { name: "ArchDaily 공간 사례", kind: "공간 사례", url: (q: string) => `https://www.archdaily.com/search/all?q=${encodeURIComponent(q)}` },
+  google: { name: "구글 검색", kind: "기타", url: (q: string) => `https://www.google.com/search?q=${encodeURIComponent(q)}` },
+} as const;
+
+export type SearchSiteId = keyof typeof SEARCH_SITES;
+
+export interface SearchPlan {
+  need: string;
+  keyword: string;
+  site: SearchSiteId;
+  tip: string;
 }
 
-export function findSourcesPrompt(topic: string, context: string): string {
+export function searchPlanPrompt(topic: string, context: string): string {
   return [
-    "너는 실내디자인 학과 졸업작품 리서치를 돕는 조수야.",
+    "너는 실내디자인 졸업작품 리서치를 돕는 깐깐한 조교야.",
     `주제: ${topic}`,
     `학생의 현재 리서치 상황:\n${context}`,
-    "인터넷에서 이 주제의 근거가 될 실제 자료(통계, 기사, 보고서, 논문, 공간 사례)를 5개 찾아 줘.",
-    "실제로 있는 자료만 쓰고, 모르는 칸은 빈 문자열로 둬. 지어내지 마.",
-    "요약은 쉬운 한국어로 2문장 이내, 숫자가 있으면 숫자를 넣어 줘.",
-    "아래 JSON 배열만 출력해. 다른 말은 쓰지 마.",
-    '[{"title":"","type":"통계|기사|보고서|논문|공간 사례","publisher":"","publishedAt":"","url":"","summary":""}]',
+    "학생이 직접 찾아야 할 자료를 6개 정해 줘. 자료 제목이나 숫자를 지어내지 말고, '무엇을 확인할지'와 '어디서 어떤 검색어로 찾을지'만 알려 줘.",
+    "통계·논문·기사·공간 사례가 골고루 섞이게 해. 검색어는 그 사이트에서 실제로 결과가 나올 만큼 짧게(2~4단어).",
+    `사이트는 이 중에서만 골라: ${Object.entries(SEARCH_SITES).map(([id, site]) => `${id}(${site.name})`).join(", ")}`,
+    "tip에는 찾을 때 조심할 점(오래된 자료, 표본이 작음, 정의가 다름 등)을 한 문장으로.",
+    "아래 JSON 배열만 출력해.",
+    '[{"need":"확인할 것","keyword":"검색어","site":"kosis","tip":"조심할 점"}]',
   ].join("\n");
 }
 
-export function parseFoundSources(reply: AiReply): FoundSource[] {
+export function parseSearchPlans(reply: AiReply): SearchPlan[] {
   const match = reply.text.match(/\[[\s\S]*\]/);
   if (!match) return [];
   let raw: unknown;
@@ -202,13 +216,12 @@ export function parseFoundSources(reply: AiReply): FoundSource[] {
   if (!Array.isArray(raw)) return [];
   return raw
     .filter((item): item is Record<string, unknown> => !!item && typeof item === "object")
-    .map((item, index) => {
+    .map((item) => {
       const text = (key: string) => (typeof item[key] === "string" ? (item[key] as string).trim() : "");
-      const type = SOURCE_TYPE_LIST.find((value) => value === text("type")) ?? "기사";
-      const url = /^https?:\/\//.test(text("url")) ? text("url") : reply.links[index]?.url ?? "";
-      return { title: text("title"), type, publisher: text("publisher"), publishedAt: text("publishedAt"), url, summary: text("summary") };
+      const site = (text("site") in SEARCH_SITES ? text("site") : "google") as SearchSiteId;
+      return { need: text("need"), keyword: text("keyword"), site, tip: text("tip") };
     })
-    .filter((item) => item.title);
+    .filter((item) => item.keyword);
 }
 
 export function askPrompt(question: string, context: string): string {
@@ -372,4 +385,112 @@ export async function generateQuestions(
     .filter((item) => item.title);
   if (!list.length) throw fail();
   return list;
+}
+
+function pickJsonObject(text: string): Record<string, unknown> | null {
+  const match = text.match(/\{[\s\S]*\}/);
+  if (!match) return null;
+  try {
+    const value = JSON.parse(match[0]);
+    return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function str(value: unknown): string {
+  return typeof value === "string" ? value.trim() : "";
+}
+
+export interface SourceReview {
+  trust: number;
+  summary: string;
+  weaknesses: string[];
+  checks: string[];
+}
+
+// 학생이 등록한 자료 정보만 보고 믿을 만한지 비판적으로 따진다.
+export async function reviewSource(
+  source: { title: string; type: string; author: string; publisher: string; publishedAt: string; url: string; region: string; studyPeriod: string; sampleSize: string; method: string; summary: string },
+  questions: string[],
+): Promise<SourceReview> {
+  const info = [
+    `제목: ${source.title}`,
+    `유형: ${source.type}`,
+    source.author && `저자: ${source.author}`,
+    source.publisher && `발행 기관: ${source.publisher}`,
+    source.publishedAt && `발행일: ${source.publishedAt}`,
+    source.url && `주소: ${source.url}`,
+    source.region && `지역: ${source.region}`,
+    source.studyPeriod && `조사 기간: ${source.studyPeriod}`,
+    source.sampleSize && `표본 수: ${source.sampleSize}`,
+    source.method && `조사 방법: ${source.method}`,
+    source.summary && `학생 요약: ${source.summary}`,
+  ].filter(Boolean).join("\n");
+  const prompt = [
+    "너는 실내디자인 졸업작품 리서치를 심사하는 매우 비판적인 지도교수야. 듣기 좋은 말은 하지 마.",
+    "학생이 등록한 자료 정보만 보고, 졸업작품 근거로 믿고 써도 되는지 따져.",
+    "- 모르는 정보(발행 기관, 날짜, 표본 등)가 비어 있으면 그 자체를 약점으로 지적해.",
+    "- 자료 내용을 지어내지 마. 네가 이 자료를 직접 읽은 것처럼 쓰지 마.",
+    "- trust는 1~5점(3=보통). 기관·날짜·방법이 분명할 때만 4 이상.",
+    "- weaknesses: 약점 2~3개, checks: 학생이 원문에서 직접 확인할 것 2개.",
+    questions.length ? `학생의 조사 질문: ${questions.join(" / ")}\n이 질문들과 얼마나 관련 있는지도 summary에 한 줄로.` : "",
+    "",
+    info,
+    "",
+    "쉬운 한국어로 짧게. 아래 JSON만 출력해.",
+    '{"trust":3,"summary":"한 줄 평가","weaknesses":["",""],"checks":["",""]}',
+  ].filter(Boolean).join("\n");
+  const reply = await ask(prompt, false, 0.2);
+  const raw = pickJsonObject(reply.text);
+  if (!raw) throw new AiError("AI가 검토를 정리하지 못했어요. 다시 눌러 주세요.");
+  const list = (value: unknown) => (Array.isArray(value) ? value.map(str).filter(Boolean) : []);
+  const trust = Math.min(5, Math.max(1, Math.round(Number(raw.trust)) || 3));
+  return { trust, summary: str(raw.summary), weaknesses: list(raw.weaknesses), checks: list(raw.checks) };
+}
+
+export function sourceReviewText(review: SourceReview): string {
+  return [
+    `[AI 검토] 신뢰도 ${review.trust}/5${review.summary ? ` · ${review.summary}` : ""}`,
+    ...review.weaknesses.map((item) => `- 약점: ${item}`),
+    ...review.checks.map((item) => `- 원문에서 확인: ${item}`),
+  ].join("\n");
+}
+
+export interface ClaimReview {
+  verdict: string;
+  problems: string[];
+  missing: string;
+  better: string;
+}
+
+// 주장과 연결된 근거를 보고 논리를 비판한다.
+export async function reviewClaim(
+  claim: { text: string; type: string },
+  links: { relation: string; excerpt: string; source: string; rationale: string }[],
+): Promise<ClaimReview> {
+  const prompt = [
+    "너는 실내디자인 졸업작품 리서치를 심사하는 매우 비판적인 지도교수야. 듣기 좋은 말은 하지 마.",
+    "학생의 주장과 연결된 근거를 보고, 근거가 주장을 정말 받쳐 주는지 따져.",
+    "- 근거가 없거나 약하면 분명히 말해. 비약(근거보다 큰 결론), 일반화, 인과 착각, 공간 해결로 바로 넘어가는 점을 찾아.",
+    "- verdict는 '충분', '부족', '근거 없음' 중 하나와 이유 한 줄.",
+    "- problems: 논리 문제 2~3개, missing: 더 필요한 근거 한 가지, better: 더 정확하게 고친 주장 한 문장.",
+    "",
+    `주장(${claim.type}): ${claim.text}`,
+    links.length
+      ? `연결된 근거:\n${links.map((link, index) => `${index + 1}. [${link.relation}] ${link.excerpt} (출처: ${link.source}${link.rationale ? `, 학생 판단: ${link.rationale}` : ""})`).join("\n")}`
+      : "연결된 근거: 없음",
+    "",
+    "쉬운 한국어로 짧게. 아래 JSON만 출력해.",
+    '{"verdict":"부족 · 이유","problems":["",""],"missing":"","better":""}',
+  ].join("\n");
+  const reply = await ask(prompt, false, 0.2);
+  const raw = pickJsonObject(reply.text);
+  if (!raw) throw new AiError("AI가 검토를 정리하지 못했어요. 다시 눌러 주세요.");
+  return {
+    verdict: str(raw.verdict),
+    problems: Array.isArray(raw.problems) ? raw.problems.map(str).filter(Boolean) : [],
+    missing: str(raw.missing),
+    better: str(raw.better),
+  };
 }

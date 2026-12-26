@@ -103,7 +103,7 @@ export default function CounterargumentPage({
   }
 
   return <>
-    <div className="page-heading"><div className="heading-index">14</div><div className="heading-main"><div className="eyebrow">반론 검토</div><h1>대안 설명을 검토하고 주장의 변화를 보존합니다</h1><p>기록은 숨기거나 덮어쓰지 않습니다. 새 개정 항목을 추가해 유지·수정·보류·철회 결정을 이력으로 남깁니다.</p></div><div className="heading-count"><strong>{String(data.counterarguments.length).padStart(2, "0")}</strong><span>REVIEWS</span></div></div>
+    <div className="page-heading"><div className="heading-index">14</div><div className="heading-main"><div className="eyebrow">반론 검토</div><h1>대안 설명을 검토하고 주장의 변화를 보존합니다</h1><p>기록은 숨기거나 덮어쓰지 않습니다. 새 개정 항목을 추가해 유지·수정·보류·철회 결정을 이력으로 남깁니다.</p></div><div className="heading-count"><strong>{String(data.counterarguments.length).padStart(2, "0")}</strong><span>개 검토</span></div></div>
     {!isExample && <div className="toolbar"><div className="toolbar-note"><span className="tiny-square" />반론과 과거 주장은 이력에 보존됩니다.</div><button type="button" className="button primary" onClick={create}>＋ 반론 기록</button></div>}
     <div className="counterargument-layout">
       <section className="analysis-panel">

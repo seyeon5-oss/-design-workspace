@@ -64,9 +64,9 @@ const STRATEGY_STATUS: Record<DesignStrategy["status"], string> = {
   rejected: "제외",
 };
 const NODE_KINDS: { value: SynthesisNodeKind; label: string }[] = [
-  { value: "claim", label: "Claim" },
-  { value: "evidence", label: "Evidence" },
-  { value: "insight", label: "Insight" },
+  { value: "claim", label: "주장" },
+  { value: "evidence", label: "근거" },
+  { value: "insight", label: "인사이트(발견한 점)" },
   { value: "spatial-opportunity", label: "공간 개입" },
   { value: "problem-alternative", label: "문제 정의 대안" },
   { value: "design-strategy", label: "설계 전략" },
@@ -515,7 +515,7 @@ export default function FinalResearchPage({
       <div className="heading-main">
         
         <h1>문제 정의에서 연구 보고서까지 연결합니다</h1>
-        <p>근거와 요구사항은 원본 ID로 재사용합니다. 점수와 구조 점검은 사용자의 판단을 대신하지 않습니다.</p>
+        <p>앞 단계 기록을 그대로 불러와 써요. 점수와 점검은 참고용이고, 판단은 직접 해요.</p>
       </div>
       <div className="heading-count"><strong>{String(data.finalProblemDefinitions.length + data.designStrategies.length + data.briefRequirements.length).padStart(2, "0")}</strong><span>개 기록</span></div>
     </div>
@@ -659,7 +659,7 @@ export default function FinalResearchPage({
 
       {tab === "brief" && <div className="final-research-workspace">
         <section className="analysis-panel">
-          <div className="section-head"><div><h2>추적 가능한 디자인 요구사항</h2><p className="table-caption">자동 생성된 REQ ID는 편집할 수 없으며, 원본 관계를 바꾸어도 유지됩니다.</p></div></div>
+          <div className="section-head"><div><h2>추적 가능한 디자인 요구사항</h2><p className="table-caption">요구사항 번호는 자동으로 붙고 바뀌지 않아요.</p></div></div>
           {!isExample && <form className="final-inline-form" onSubmit={(event) => { event.preventDefault(); addRequirement(); }}>
             <label className="field"><span>새 요구사항</span><input value={newRequirementTitle} onChange={(event) => setNewRequirementTitle(event.target.value)} placeholder="예: 대기 중 시야와 프라이버시 조절" required /></label>
             <button type="submit" className="button primary">＋ 요구사항 추가</button>
@@ -683,26 +683,26 @@ export default function FinalResearchPage({
 
       {tab === "synthesis-report" && <div className="final-research-workspace">
         <section className="analysis-panel">
-          <div className="section-head"><div><span className="eyebrow">RESEARCH SYNTHESIS · M:N TRACEABILITY</span><h2>연구 종합</h2></div>
+          <div className="section-head"><div><span className="eyebrow">지금까지 기록을 묶어 결론 만들기</span><h2>연구 종합</h2></div>
             {!isExample && <button type="button" className="button small-button" onClick={addSynthesis}>＋ 종합 추가</button>}
           </div>
           {data.researchSyntheses.length > 0 && <label className="field"><span>연구 종합</span><select value={synthesis?.id ?? ""} onChange={(event) => setSynthesisId(event.target.value)}>{data.researchSyntheses.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>}
-          {!synthesis ? <p className="small-empty">종합 기록을 추가해 기존 그래프 노드를 질문·요구사항과 연결하세요.</p> : <>
+          {!synthesis ? <p className="small-empty">종합 기록을 추가해 기존 그래프 항목를 질문·요구사항과 연결하세요.</p> : <>
             <label className="field"><span>종합 제목</span><input value={synthesis.title} onChange={(event) => commit((current) => ({ ...current, researchSyntheses: setValue(current.researchSyntheses, { ...synthesis, title: event.target.value, updatedAt: new Date().toISOString() }) }))} /></label>
             <div className="synthesis-link-form">
-              <label className="field"><span>기존 연구 노드</span><select value={newSynthesisNode} onChange={(event) => {
+              <label className="field"><span>기존 연구 항목</span><select value={newSynthesisNode} onChange={(event) => {
                 setNewSynthesisNode(event.target.value);
-              }}><option value="">노드 선택</option>{NODE_KINDS.map((kind) => <optgroup key={kind.value} label={kind.label}>{nodes.filter((node) => node.kind === kind.value).map((node) => <option key={node.id} value={`${node.kind}::${node.id}`}>{node.label}</option>)}</optgroup>)}</select></label>
+              }}><option value="">항목 선택</option>{NODE_KINDS.map((kind) => <optgroup key={kind.value} label={kind.label}>{nodes.filter((node) => node.kind === kind.value).map((node) => <option key={node.id} value={`${node.kind}::${node.id}`}>{node.label}</option>)}</optgroup>)}</select></label>
               <label className="field"><span>관계</span><select value={newSynthesisRelation} onChange={(event) => setNewSynthesisRelation(event.target.value as SynthesisRelation)}>{SYNTHESIS_RELATIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
               <fieldset className="field checkbox-field"><legend>연결 조사 질문</legend><div className="checkbox-list">{data.questions.map((item) => <label key={item.id}><input type="checkbox" checked={newSynthesisQuestions.includes(item.id)} onChange={(event) => setNewSynthesisQuestions(toggleId(newSynthesisQuestions, item.id, event.target.checked))} />{item.title}</label>)}</div></fieldset>
               <fieldset className="field checkbox-field"><legend>연결 요구사항</legend><div className="checkbox-list">{data.briefRequirements.map((item) => <label key={item.id}><input type="checkbox" checked={newSynthesisRequirements.includes(item.id)} onChange={(event) => setNewSynthesisRequirements(toggleId(newSynthesisRequirements, item.id, event.target.checked))} />{item.code} · {item.title}</label>)}</div></fieldset>
-              <button type="button" className="button primary" disabled={!newSynthesisNode} onClick={addSynthesisLink}>노드 연결</button>
+              <button type="button" className="button primary" disabled={!newSynthesisNode} onClick={addSynthesisLink}>항목 연결</button>
             </div>
             <div className="evidence-summary final-coverage">
               <div>연결된 조사 질문<strong>{coverage?.coveredQuestionCount ?? 0}/{coverage?.questionCount ?? 0}</strong></div>
               <div>미연결 필수 요구사항<strong>{coverage?.uncoveredRequirementIds.length ?? 0}</strong></div>
               <div>미해결 반론<strong>{coverage?.unresolvedCounterargumentIds.length ?? 0}</strong></div>
-              <div className="summary-note">근거 노드가 연결되지 않은 질문과 미검토 반론을 확인하세요.</div>
+              <div className="summary-note">근거 항목가 연결되지 않은 질문과 미검토 반론을 확인하세요.</div>
             </div>
             {coverage && <ul className="final-gap-list">
               {coverage.uncoveredQuestionIds.map((id) => <li key={id}>Evidence 연결 누락 · {data.questions.find((item) => item.id === id)?.title}</li>)}

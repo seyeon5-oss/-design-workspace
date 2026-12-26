@@ -69,7 +69,7 @@ export default function LogicReviewPage({
   }
 
   return <>
-    <div className="page-heading"><div className="heading-index">13</div><div className="heading-main"><div className="eyebrow">논리 검토</div><h1>구조 누락을 확인하고 직접 판단을 기록합니다</h1><p>자동 점검은 연결·입력 상태만 검사합니다. 사실의 진위나 인과·논리적 타당성을 판정하지 않습니다.</p></div><div className="heading-count"><strong>{String(data.logicReviews.length).padStart(2, "0")}</strong><span>REVIEWS</span></div></div>
+    <div className="page-heading"><div className="heading-index">13</div><div className="heading-main"><div className="eyebrow">논리 검토</div><h1>구조 누락을 확인하고 직접 판단을 기록합니다</h1><p>자동 점검은 연결·입력 상태만 검사합니다. 사실의 진위나 인과·논리적 타당성을 판정하지 않습니다.</p></div><div className="heading-count"><strong>{String(data.logicReviews.length).padStart(2, "0")}</strong><span>개 검토</span></div></div>
     <div className="analysis-create-row">
       <label className="field"><span>검토 단계</span><select value={stage} onChange={(event) => { setStage(event.target.value as LogicReviewStage); setTargetId(""); }}><option value="case-study">사례 검토</option><option value="argument-map">논증 맵 검토</option><option value="counterargument">반론 검토</option></select></label>
       <label className="field"><span>검토 대상</span><select value={effectiveTargetId} onChange={(event) => setTargetId(event.target.value)}><option value="">대상 선택</option>{options.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
@@ -77,7 +77,7 @@ export default function LogicReviewPage({
     </div>
     {!effectiveTargetId ? <div className="empty-state"><strong>검토할 기록이 없습니다</strong><p>먼저 사례 연구, 논증 맵 또는 반론을 등록하세요. 단계별 대상마다 별도의 검토 기록을 유지합니다.</p></div> : !review ? <div className="empty-state"><strong>아직 이 대상의 검토 기록이 없습니다</strong><p>검토 기록을 만든 뒤 자동 구조 점검과 사용자 확인 항목을 별도로 기록할 수 있습니다.</p></div> : <>
       <section className="analysis-panel">
-        <div className="section-head"><div><span className="eyebrow">STRUCTURAL CHECKS · {STAGE_LABELS[stage]}</span><h2>자동 구조 점검</h2></div><span className={`status ${review.status}`}>{STATUS_LABELS[review.status]}</span></div>
+        <div className="section-head"><div><span className="eyebrow">빠진 곳 점검 · {STAGE_LABELS[stage]}</span><h2>자동 구조 점검</h2></div><span className={`status ${review.status}`}>{STATUS_LABELS[review.status]}</span></div>
         <p className="analysis-hint">이 결과는 자료 연결과 입력 유무만 알려 줍니다. 논증의 참·거짓, 출처의 신뢰성, 인과의 성립 여부는 자동 판단하지 않습니다.</p>
         {findings.length ? <ul className="logic-findings">{findings.map((finding) => <li key={finding.code}><strong>{FINDING_LABELS[finding.code]}</strong><span>{finding.message}</span></li>)}</ul> : <p className="small-empty">이 구조 점검에서 누락을 찾지 못했습니다. 이는 자료의 진실성 또는 논리적 타당성 확인을 의미하지 않습니다.</p>}
       </section>

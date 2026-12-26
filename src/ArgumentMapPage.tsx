@@ -23,8 +23,8 @@ const NODE_LABELS: Record<ArgumentNodeKind, string> = {
 };
 const SOURCE_LABELS: Record<ArgumentSourceKind, string> = {
   claim: "주장",
-  evidence: "Evidence",
-  insight: "Insight",
+  evidence: "근거",
+  insight: "인사이트",
   "spatial-opportunity": "Spatial Opportunity",
 };
 const REFERENCE_LABELS: Record<ArgumentReferenceRelation, string> = {
@@ -260,7 +260,7 @@ export default function ArgumentMapPage({
     setSelectedNodeId("");
   }
   function deleteSelectedMap() {
-    if (!map || !window.confirm("논증 맵만 삭제할까요? 연결된 Evidence·Claim·Insight·공간 검토 원본은 보존됩니다.")) return;
+    if (!map || !window.confirm("논증 맵만 삭제할까요? 연결된 근거·주장·인사이트·공간 검토 기록은 그대로 남아요.")) return;
     commit(removeArgumentMap(data, map.id));
     setSelectedMapId("");
     setSelectedNodeId("");
@@ -271,7 +271,7 @@ export default function ArgumentMapPage({
   }
 
   return <>
-    <div className="page-heading"><div className="heading-index">12</div><div className="heading-main"><div className="eyebrow">논증 맵</div><h1>주장·근거·반론의 연결을 시각화합니다</h1><p>원본 자료를 복제하지 않고 Phase 1–2 자료를 typed N:N 참조로 연결합니다.</p></div><div className="heading-count"><strong>{String(data.argumentMaps.length).padStart(2, "0")}</strong><span>MAPS</span></div></div>
+    <div className="page-heading"><div className="heading-index">12</div><div className="heading-main"><div className="eyebrow">논증 맵</div><h1>주장·근거·반론의 연결을 시각화합니다</h1><p>앞에서 만든 주장·근거·반론을 선으로 이어 한눈에 봐요.</p></div><div className="heading-count"><strong>{String(data.argumentMaps.length).padStart(2, "0")}</strong><span>개 지도</span></div></div>
     {!isExample && <div className="analysis-create-row">
       <form className="compact-form" onSubmit={createMap}><label className="field"><span>새 논증 맵 이름</span><input value={newTitle} onChange={(event) => setNewTitle(event.target.value)} required /></label><button type="submit" className="button primary">맵 추가</button></form>
       {map && <><label className="field"><span>편집 중인 맵</span><select value={map.id} onChange={(event) => { setSelectedMapId(event.target.value); setSelectedNodeId(""); setSelectedEdgeId(""); }} >{data.argumentMaps.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label><label className="field"><span>맵 이름</span><input value={rename || map.title} onChange={(event) => setRename(event.target.value)} onBlur={() => {
@@ -279,16 +279,16 @@ export default function ArgumentMapPage({
         if (title && title !== map.title) commit({ ...data, argumentMaps: data.argumentMaps.map((item) => item.id === map.id ? { ...item, title, updatedAt: new Date().toISOString() } : item) });
       }} /></label><button type="button" className="text-button danger-text" onClick={deleteSelectedMap}>맵 삭제</button></>}
     </div>}
-    {!map ? <div className="empty-state"><strong>논증 맵을 시작하세요</strong><p>Phase 1 Evidence·Claim과 Phase 2 Insight·공간 검토를 가져와 연결을 만듭니다. 모든 연결은 연구자가 구성합니다.</p></div> : <>
+    {!map ? <div className="empty-state"><strong>논증 맵을 시작하세요</strong><p>앞에서 만든 근거·주장·인사이트·공간 검토를 가져와 직접 선으로 이어요.</p></div> : <>
       {!isExample && <section className="analysis-panel">
-        <div className="section-head"><div><h2>기존 자료에서 노드 가져오기</h2></div><button className="button small-button" type="button" disabled={!imports.length} onClick={importSelected}>선택 자료 가져오기 ({imports.length})</button></div>
+        <div className="section-head"><div><h2>기존 자료에서 항목 가져오기</h2></div><button className="button small-button" type="button" disabled={!imports.length} onClick={importSelected}>선택 자료 가져오기 ({imports.length})</button></div>
         <div className="argument-import-grid">{sourceOptions.map((source) => <label key={`${source.kind}:${source.id}`}><input type="checkbox" checked={imports.some((item) => item.kind === source.kind && item.id === source.id)} onChange={(event) => toggleImport({ kind: source.kind, id: source.id }, event.target.checked)} /><span><small>{SOURCE_LABELS[source.kind]}</small>{source.label.slice(source.kind.length + 3, 135)}</span></label>)}</div>
         {!sourceOptions.length && <p className="muted">먼저 기존 Evidence·Claim·Insight·공간 검토 기록을 등록하세요.</p>}
       </section>}
       {!isExample && <div className="analysis-create-row argument-node-form">
-        <label className="field"><span>노드 유형</span><select value={nodeKind} onChange={(event) => setNodeKind(event.target.value as ArgumentNodeKind)}>{Object.entries(NODE_LABELS).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
-        <label className="field"><span>새 노드 제목</span><input value={nodeText} onChange={(event) => setNodeText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addNode(); } }} /></label>
-        <button type="button" className="button" disabled={!nodeText.trim()} onClick={addNode}>노드 추가</button>
+        <label className="field"><span>항목 유형</span><select value={nodeKind} onChange={(event) => setNodeKind(event.target.value as ArgumentNodeKind)}>{Object.entries(NODE_LABELS).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
+        <label className="field"><span>새 항목 제목</span><input value={nodeText} onChange={(event) => setNodeText(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addNode(); } }} /></label>
+        <button type="button" className="button" disabled={!nodeText.trim()} onClick={addNode}>항목 추가</button>
       </div>}
       <BoardChrome svgRef={svgRef} selectedId={selectedNodeId || selectedEdgeId} history={historyState} view={view} className="argument-board-wrap" onPointerDown={() => {}} onPointerMove={pointerMove} onPointerUp={pointerUp}>
         {edges.map((edge) => {
@@ -311,23 +311,23 @@ export default function ArgumentMapPage({
             {nodeRefs.slice(0, 2).map((reference, index) => <text key={reference.id} x="12" y={91 + index * 12} className="cause-node-copy">{REFERENCE_LABELS[reference.relation]} · {SOURCE_LABELS[reference.sourceKind]}</text>)}
           </g>;
         })}
-        {!nodes.length && <text x="390" y="360" className="board-empty-label">자료를 가져오거나 노드를 추가해 논증 구조를 만드세요.</text>}
+        {!nodes.length && <text x="390" y="360" className="board-empty-label">자료를 가져오거나 항목를 추가해 논증 구조를 만드세요.</text>}
       </BoardChrome>
       {!isExample && <section className="analysis-panel argument-edge-editor">
         <div className="section-head"><div><h2>방향 관계 추가</h2></div></div>
         <form className="analysis-form-grid" onSubmit={addEdge}>
-          <label className="field"><span>시작 노드</span><select value={edgeSource} onChange={(event) => setEdgeSource(event.target.value)} required><option value="">선택</option>{nodes.map((node) => <option value={node.id} key={node.id}>{node.text}</option>)}</select></label>
-          <label className="field"><span>도착 노드</span><select value={edgeTarget} onChange={(event) => setEdgeTarget(event.target.value)} required><option value="">선택</option>{nodes.map((node) => <option value={node.id} key={node.id}>{node.text}</option>)}</select></label>
+          <label className="field"><span>시작 항목</span><select value={edgeSource} onChange={(event) => setEdgeSource(event.target.value)} required><option value="">선택</option>{nodes.map((node) => <option value={node.id} key={node.id}>{node.text}</option>)}</select></label>
+          <label className="field"><span>도착 항목</span><select value={edgeTarget} onChange={(event) => setEdgeTarget(event.target.value)} required><option value="">선택</option>{nodes.map((node) => <option value={node.id} key={node.id}>{node.text}</option>)}</select></label>
           <label className="field"><span>관계 유형</span><select value={edgeRelation} onChange={(event) => setEdgeRelation(event.target.value as ArgumentRelation)}>{Object.entries(EDGE_LABELS).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></label>
           <label className="field"><span>연결 이유</span><input value={edgeRationale} onChange={(event) => setEdgeRationale(event.target.value)} /></label>
           <button className="button" type="submit" disabled={nodes.length < 2}>관계 추가</button>
         </form>
       </section>}
       {selectedNode && <section className="analysis-panel">
-        <div className="section-head"><div><h2>{NODE_LABELS[selectedNode.kind]} · 노드 편집</h2></div>{!isExample && <button type="button" className="text-button danger-text" onClick={() => deleteNode(selectedNode)}>보드 노드 삭제</button>}</div>
+        <div className="section-head"><div><h2>{NODE_LABELS[selectedNode.kind]} · 항목 편집</h2></div>{!isExample && <button type="button" className="text-button danger-text" onClick={() => deleteNode(selectedNode)}>보드 항목 삭제</button>}</div>
         {!isExample && <div className="analysis-form-grid">
-          <label className="field"><span>노드 유형</span><select value={selectedNode.kind} onChange={(event) => commit({ ...data, argumentMapNodes: data.argumentMapNodes.map((node) => node.id === selectedNode.id ? { ...node, kind: event.target.value as ArgumentNodeKind, updatedAt: new Date().toISOString() } : node) })}>{Object.entries(NODE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
-          <label className="field"><span>노드 내용</span><textarea rows={2} value={selectedNode.text} onChange={(event) => commit({ ...data, argumentMapNodes: data.argumentMapNodes.map((node) => node.id === selectedNode.id ? { ...node, text: event.target.value, updatedAt: new Date().toISOString() } : node) })} /></label>
+          <label className="field"><span>항목 유형</span><select value={selectedNode.kind} onChange={(event) => commit({ ...data, argumentMapNodes: data.argumentMapNodes.map((node) => node.id === selectedNode.id ? { ...node, kind: event.target.value as ArgumentNodeKind, updatedAt: new Date().toISOString() } : node) })}>{Object.entries(NODE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+          <label className="field"><span>항목 내용</span><textarea rows={2} value={selectedNode.text} onChange={(event) => commit({ ...data, argumentMapNodes: data.argumentMapNodes.map((node) => node.id === selectedNode.id ? { ...node, text: event.target.value, updatedAt: new Date().toISOString() } : node) })} /></label>
           <form className="compact-form argument-reference-form" onSubmit={addReference}>
             <label className="field"><span>원본 typed reference</span><select value={referenceSource} onChange={(event) => setReferenceSource(event.target.value)}><option value="">원본 선택</option>{sourceOptions.map((item) => <option value={`${item.kind}:${item.id}`} key={`${item.kind}:${item.id}`}>{item.label.slice(0, 100)}</option>)}</select></label>
             <label className="field"><span>관계</span><select value={referenceRelation} onChange={(event) => setReferenceRelation(event.target.value as ArgumentReferenceRelation)}>{Object.entries(REFERENCE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
