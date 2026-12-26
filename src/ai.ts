@@ -89,7 +89,10 @@ function friendlyError(status: number, message: string): string {
   return message || "AI 요청에 실패했어요.";
 }
 
-async function callGemini(prompt: string, useSearch: boolean): Promise<AiReply> {
+const FALLBACK_MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
+const TIMEOUT_MS = 45000;
+
+async function callGemini(prompt: string, useSearch: boolean, model = getModel()): Promise<AiReply> {
   const key = cleanKey(getApiKey());
   if (!key) throw new AiError("먼저 설정에서 API 키를 넣어 주세요.");
   if (!looksLikeKey(key)) throw new AiError("API 키가 잘못 붙여졌어요. 설정에서 키를 다시 붙여 넣어 주세요.");
@@ -97,14 +100,24 @@ async function callGemini(prompt: string, useSearch: boolean): Promise<AiReply> 
     contents: [{ role: "user", parts: [{ text: prompt }] }],
   };
   if (useSearch) body.tools = [{ google_search: {} }];
-  const response = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(getModel())}:generateContent`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify(body),
-    },
-  );
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      },
+    );
+  } catch {
+    throw new AiError("응답이 너무 오래 걸려요. 잠시 뒤 다시 시도해 주세요.", 504);
+  } finally {
+    window.clearTimeout(timer);
+  }
   const json = (await response.json().catch(() => ({}))) as GeminiResponse;
   if (!response.ok) throw new AiError(friendlyError(response.status, json.error?.message ?? ""), response.status);
   const candidate = json.candidates?.[0];
@@ -120,16 +133,30 @@ async function callGemini(prompt: string, useSearch: boolean): Promise<AiReply> 
 }
 
 // 인터넷 검색을 먼저 시도하고, 무료 키에서 검색이 막히면 검색 없이 답한다.
+// 검색 → 검색 없이 → 가벼운 모델 순서로 시도한다. 키 문제는 바로 알려 준다.
+function retryable(error: unknown): boolean {
+  if (!(error instanceof AiError) || /키/.test(error.message)) return false;
+  const status = error.status ?? 0;
+  return status === 400 || status === 403 || status === 404 || status === 429 || status >= 500;
+}
+
 export async function ask(prompt: string, wantSearch: boolean): Promise<AiReply> {
-  if (!wantSearch) return callGemini(prompt, false);
-  try {
-    return await callGemini(prompt, true);
-  } catch (error) {
-    if (error instanceof AiError && (error.status === 400 || error.status === 403 || error.status === 429) && !/키/.test(error.message)) {
-      return callGemini(prompt, false);
+  const models = [getModel(), ...FALLBACK_MODELS.filter((model) => model !== getModel())];
+  const attempts: [string, boolean][] = [];
+  models.forEach((model, index) => {
+    if (wantSearch && index < 2) attempts.push([model, true]);
+    attempts.push([model, false]);
+  });
+  let lastError: unknown = new AiError("AI 요청에 실패했어요.");
+  for (const [model, search] of attempts) {
+    try {
+      return await callGemini(prompt, search, model);
+    } catch (error) {
+      lastError = error;
+      if (!retryable(error)) throw error;
     }
-    throw error;
   }
+  throw lastError;
 }
 
 export function projectContext(data: WorkspaceData): string {
