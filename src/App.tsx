@@ -20,6 +20,7 @@ import QuantitativePage from "./QuantitativePage";
 import QualitativePage from "./QualitativePage";
 import AiAssistant from "./AiAssistant";
 import AiQuestions from "./AiQuestions";
+import AiSourceFill from "./AiSourceFill";
 import { getApiKey, reviewClaim, reviewSource, scoreCandidate, sourceReviewText, type ClaimReview } from "./ai";
 import { loadWorkspace, saveWorkspace } from "./storage";
 import HomePage, { GlobalSearch, GlossaryList, StepNav, TaskGuide } from "./HomePage";
@@ -937,6 +938,7 @@ function SourcePage({
   const [typeFilter, setTypeFilter] = useState("all");
   const [verificationFilter, setVerificationFilter] = useState("all");
   const editing = data.sources.find((source) => source.id === editingId);
+  const [fillOpen, setFillOpen] = useState(false);
   const [reviewingId, setReviewingId] = useState("");
   const [reviewError, setReviewError] = useState("");
   async function aiReview(source: Source) {
@@ -983,8 +985,10 @@ function SourcePage({
         <label className="search-box"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="제목, 저자, 발행기관, 요약 검색" /></label>
         <select aria-label="자료 유형 필터" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)}><option value="all">모든 유형</option>{SOURCE_TYPES.map((type) => <option key={type}>{type}</option>)}</select>
         <select aria-label="검증 상태 필터" value={verificationFilter} onChange={(event) => setVerificationFilter(event.target.value)}><option value="all">모든 검증 상태</option>{Object.entries(VERIFICATION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
+        {!isExample && <button className="button ai-open" onClick={() => setFillOpen(!fillOpen)}>✨ AI로 자료 등록</button>}
         {!isExample && <button className="button primary" onClick={() => openEditor()}>＋ 자료 등록</button>}
       </div>
+      {fillOpen && !isExample && <AiSourceFill data={data} onClose={() => setFillOpen(false)} onSave={(source) => { updateData((current) => ({ ...current, sources: [...current.sources, source] })); setSelectedId(source.id); }} />}
       {editorOpen && <SourceEditor initial={editing} questions={data.questions} onSave={save} onCancel={() => finishEditor()} />}
       <div className="table-wrap">
         <table className="data-table source-table">

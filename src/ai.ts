@@ -494,3 +494,55 @@ export async function reviewClaim(
     better: str(raw.better),
   };
 }
+
+export interface ExtractedSource {
+  title: string;
+  type: SourceType;
+  author: string;
+  publisher: string;
+  publishedAt: string;
+  region: string;
+  studyPeriod: string;
+  sampleSize: string;
+  method: string;
+  summary: string;
+  keyNumbers: string[];
+}
+
+// 학생이 붙여 넣은 원문에서만 자료 정보를 뽑는다. 원문에 없는 내용은 빈칸.
+export async function extractSource(text: string, url: string, questions: string[]): Promise<ExtractedSource> {
+  const body = text.length > 20000 ? `${text.slice(0, 20000)}\n…(뒤 생략)` : text;
+  const prompt = [
+    "너는 실내디자인 졸업작품 리서치를 돕는 꼼꼼한 조교야.",
+    "아래는 학생이 기사·논문·보고서에서 복사해 붙여 넣은 원문이야. 이 원문에 적혀 있는 내용만으로 자료 정보를 채워.",
+    "- 원문에 없는 정보는 절대 추측하지 말고 빈 문자열로 둬.",
+    `- type은 이 중 하나: ${SOURCE_TYPE_LIST.join(", ")}`,
+    "- summary는 쉬운 한국어 2~3문장. 원문에 나온 숫자가 있으면 그대로 넣어.",
+    "- keyNumbers는 원문에 나온 중요한 숫자 문장 최대 3개(원문 표현 그대로).",
+    questions.length ? `- 학생의 조사 질문(요약할 때 이 질문과 관련된 내용을 우선): ${questions.join(" / ")}` : "",
+    url ? `주소: ${url}` : "",
+    "",
+    "[원문]",
+    body,
+    "",
+    "아래 JSON만 출력해.",
+    '{"title":"","type":"기사","author":"","publisher":"","publishedAt":"","region":"","studyPeriod":"","sampleSize":"","method":"","summary":"","keyNumbers":[]}',
+  ].filter(Boolean).join("\n");
+  const reply = await ask(prompt, false, 0.1);
+  const raw = pickJsonObject(reply.text);
+  if (!raw) throw new AiError("AI가 자료 정보를 정리하지 못했어요. 다시 눌러 주세요.");
+  const type = SOURCE_TYPE_LIST.find((value) => value === str(raw.type)) ?? "기사";
+  return {
+    title: str(raw.title),
+    type,
+    author: str(raw.author),
+    publisher: str(raw.publisher),
+    publishedAt: str(raw.publishedAt),
+    region: str(raw.region),
+    studyPeriod: str(raw.studyPeriod),
+    sampleSize: str(raw.sampleSize),
+    method: str(raw.method),
+    summary: str(raw.summary),
+    keyNumbers: Array.isArray(raw.keyNumbers) ? raw.keyNumbers.map(str).filter(Boolean).slice(0, 3) : [],
+  };
+}
