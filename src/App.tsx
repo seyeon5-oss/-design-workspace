@@ -18,6 +18,7 @@ import CounterargumentPage from "./CounterargumentPage";
 import FinalResearchPage from "./FinalResearchPage";
 import QuantitativePage from "./QuantitativePage";
 import QualitativePage from "./QualitativePage";
+import AiAssistant from "./AiAssistant";
 import { loadWorkspace, saveWorkspace } from "./storage";
 import HomePage, { GlobalSearch, GlossaryList, StepNav, TaskGuide } from "./HomePage";
 import { MODULE_INFO, STAGES, moduleCount, stageOf, stageProgress, type Module, type WorkModule } from "./navigation";
@@ -223,6 +224,7 @@ function Status({ children, tone = "" }: { children: ReactNode; tone?: string })
 function App() {
   const [workspace, setWorkspace] = useState<WorkspaceData>(() => defaultWorkspace());
   const [examples, setExamples] = useState<WorkspaceData | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
   const [dataset, setDataset] = useState<Dataset>("project");
   const [module, setModule] = useState<Module>("home");
   const [loading, setLoading] = useState(true);
@@ -445,6 +447,7 @@ function App() {
           </div>
           <GlobalSearch data={data} onOpen={openRecord} />
           <div className="top-actions">
+            <button className="button ai-open" onClick={() => setAiOpen(true)}>✨ AI 도우미</button>
             <div className="save-indicator" role="status">
               <span className={`save-dot ${storageState}`} />
               {storageState === "saving" ? "저장 중…" : storageState === "error" ? "⚠ 저장 실패" : "✓ 저장됨"}
@@ -472,6 +475,7 @@ function App() {
             }}>×</button>}
           </div>
         </header>
+        {aiOpen && <AiAssistant data={data} isExample={isExample} onClose={() => setAiOpen(false)} onAddSources={(sources) => updateData((current) => ({ ...current, sources: [...current.sources, ...sources] }))} />}
         {isExample && <div className="example-banner"><strong>예시 데이터</strong><span>실제 조사·출처·검증 결과가 아닙니다. 프로젝트 데이터와 분리되어 저장되지 않습니다.</span></div>}
         {storageState === "error" && <div className="storage-alert" role="alert">자동 저장 실패: {storageError} — JSON 백업으로 데이터를 보존해 주세요.</div>}
         <div className={(["issues", "questions", "sources", "evidence"] as Module[]).includes(module) ? "content-grid" : "content-grid full-grid"}>
