@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export interface Entity {
   id: string;
@@ -76,6 +76,7 @@ export interface Evidence extends Entity {
   value: string;
   unit: string;
   questionIds: string[];
+  qualitativeResponseId: string | null;
 }
 
 export type ClaimType = "fact" | "interpretation" | "hypothesis" | "design";
@@ -93,6 +94,80 @@ export interface ClaimEvidenceLink extends Entity {
   rationale: string;
 }
 
+export type DatasetOrigin = "original" | "processed";
+export type DataType = "number" | "text" | "date" | "category";
+
+export interface DatasetVariable extends Entity {
+  name: string;
+  dataType: DataType;
+  unit: string;
+}
+
+export interface QuantitativeRow extends Entity {
+  values: Record<string, string | number | null>;
+}
+
+export interface QuantitativeDataset extends Entity {
+  name: string;
+  sourceId: string | null;
+  origin: DatasetOrigin;
+  year: string;
+  region: string;
+  sampleSize: number | null;
+  variables: DatasetVariable[];
+  rows: QuantitativeRow[];
+}
+
+export type QualitativeCodeCategory =
+  | "behavior"
+  | "emotion"
+  | "need"
+  | "discomfort"
+  | "environment"
+  | "custom";
+
+export type QualitativeResponseType = "standard" | "representative" | "contradiction" | "exception";
+
+export interface QualitativeParticipant extends Entity {
+  anonymousId: string;
+  userType: string;
+}
+
+export interface QualitativePrompt extends Entity {
+  text: string;
+}
+
+export interface QualitativeCode extends Entity {
+  name: string;
+  category: QualitativeCodeCategory;
+  definition: string;
+  criteria: string;
+  keywords: string[];
+}
+
+export interface QualitativeResponse extends Entity {
+  participantId: string;
+  promptId: string;
+  text: string;
+  responseType: QualitativeResponseType;
+}
+
+export interface QualitativeAnnotation extends Entity {
+  responseId: string;
+  excerpt: string;
+  codeIds: string[];
+}
+
+export interface QualitativeStudy extends Entity {
+  title: string;
+  sourceId: string | null;
+  participants: QualitativeParticipant[];
+  prompts: QualitativePrompt[];
+  codes: QualitativeCode[];
+  responses: QualitativeResponse[];
+  annotations: QualitativeAnnotation[];
+}
+
 export interface WorkspaceData {
   schemaVersion: number;
   criteria: EvaluationCriterion[];
@@ -102,6 +177,8 @@ export interface WorkspaceData {
   evidence: Evidence[];
   claims: Claim[];
   claimEvidenceLinks: ClaimEvidenceLink[];
+  quantitativeDatasets: QuantitativeDataset[];
+  qualitativeStudies: QualitativeStudy[];
 }
 
 export interface BackupFile {

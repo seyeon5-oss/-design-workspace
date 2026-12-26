@@ -55,6 +55,7 @@ export function exampleWorkspace(): WorkspaceData {
     value: "",
     unit: "",
     questionIds: [question.id],
+    qualitativeResponseId: null,
   });
   const claim = createEntity({
     text: "생활 동선에 열린 공유 공간을 배치하는 설계 가능성을 더 조사한다.",
@@ -66,6 +67,53 @@ export function exampleWorkspace(): WorkspaceData {
     relation: "reference" as const,
     rationale: "예시 연결입니다. 실제 자료를 확인한 판단이 아닙니다.",
   });
+  const year = createEntity({ name: "조사 연도", dataType: "number" as const, unit: "년" });
+  const visits = createEntity({ name: "월간 이용 횟수", dataType: "number" as const, unit: "회" });
+  const sampleGroup = createEntity({ name: "이용 경험", dataType: "category" as const, unit: "" });
+  const quantitativeDataset = createEntity({
+    name: "예시 커뮤니티 공간 이용 설문",
+    sourceId: source.id,
+    origin: "original" as const,
+    year: "2026",
+    region: "예시 지역",
+    sampleSize: 4,
+    variables: [year, visits, sampleGroup],
+    rows: [
+      { [year.id]: 2024, [visits.id]: 2, [sampleGroup.id]: "월 1회 미만" },
+      { [year.id]: 2025, [visits.id]: 3, [sampleGroup.id]: "월 1회 미만" },
+      { [year.id]: 2025, [visits.id]: 5, [sampleGroup.id]: "월 1회 이상" },
+      { [year.id]: 2026, [visits.id]: null, [sampleGroup.id]: "응답 보류" },
+    ].map((values) => createEntity({ values })),
+  });
+  const participant = createEntity({ anonymousId: "예시 P01", userType: "예시 이용자" });
+  const prompt = createEntity({ text: "공간을 이용할 때 불편했던 점은 무엇인가요?" });
+  const accessCode = createEntity({
+    name: "이동 접근 부담",
+    category: "discomfort" as const,
+    definition: "공간에 오가는 과정에서 이동이 부담된다고 표현한 경우",
+    criteria: "이동 경로 또는 거리에 대한 직접 언급",
+    keywords: ["거리", "이동", "계단"],
+  });
+  const response = createEntity({
+    participantId: participant.id,
+    promptId: prompt.id,
+    text: "집에서 공간까지 가는 길이 멀고 계단이 있어 자주 오기 어렵습니다.",
+    responseType: "representative" as const,
+  });
+  const annotation = createEntity({
+    responseId: response.id,
+    excerpt: "집에서 공간까지 가는 길이 멀고 계단이 있어 자주 오기 어렵습니다.",
+    codeIds: [accessCode.id],
+  });
+  const qualitativeStudy = createEntity({
+    title: "예시 인터뷰 코딩",
+    sourceId: source.id,
+    participants: [participant],
+    prompts: [prompt],
+    codes: [accessCode],
+    responses: [response],
+    annotations: [annotation],
+  });
   return {
     ...data,
     candidates: [candidate],
@@ -74,5 +122,7 @@ export function exampleWorkspace(): WorkspaceData {
     evidence: [evidence],
     claims: [claim],
     claimEvidenceLinks: [link],
+    quantitativeDatasets: [quantitativeDataset],
+    qualitativeStudies: [qualitativeStudy],
   };
 }

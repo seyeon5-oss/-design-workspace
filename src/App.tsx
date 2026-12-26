@@ -9,6 +9,8 @@ import {
   validateAndReadBackup,
 } from "./domain";
 import { exampleWorkspace } from "./sampleData";
+import QuantitativePage from "./QuantitativePage";
+import QualitativePage from "./QualitativePage";
 import { loadWorkspace, saveWorkspace } from "./storage";
 import type {
   Claim,
@@ -26,7 +28,7 @@ import type {
   WorkspaceData,
 } from "./types";
 
-type Module = "issues" | "questions" | "sources" | "evidence";
+type Module = "issues" | "questions" | "sources" | "evidence" | "quantitative" | "qualitative";
 type Dataset = "project" | "example";
 
 const MODULES: { id: Module; label: string; english: string; number: string }[] = [
@@ -34,6 +36,8 @@ const MODULES: { id: Module; label: string; english: string; number: string }[] 
   { id: "questions", label: "조사 질문", english: "RESEARCH QUESTION", number: "02" },
   { id: "sources", label: "자료 라이브러리", english: "SOURCE LIBRARY", number: "03" },
   { id: "evidence", label: "근거 · 주장", english: "EVIDENCE & CLAIM", number: "04" },
+  { id: "quantitative", label: "정량 분석", english: "QUANTITATIVE", number: "05" },
+  { id: "qualitative", label: "정성 분석", english: "QUALITATIVE", number: "06" },
 ];
 
 const SOURCE_TYPES: SourceType[] = ["논문", "기사", "통계", "보고서", "인터뷰", "설문", "현장 조사", "공간 사례"];
@@ -267,10 +271,11 @@ function App() {
     if (module === "issues") return data.candidates.find((item) => item.id === selectedId);
     if (module === "questions") return data.questions.find((item) => item.id === selectedId);
     if (module === "sources") return data.sources.find((item) => item.id === selectedId);
-    return (
+    if (module === "evidence") return (
       data.evidence.find((item) => item.id === selectedId) ??
       data.claims.find((item) => item.id === selectedId)
     );
+    return undefined;
   }, [data, module, selectedId]);
 
   function updateData(updater: (current: WorkspaceData) => WorkspaceData) {
@@ -340,6 +345,12 @@ function App() {
   function navigateToSource(sourceId: string) {
     setModule("sources");
     setSelectedId(sourceId);
+    setEditorOpen(false);
+  }
+
+  function navigateToQualResponse(responseId: string) {
+    setModule("qualitative");
+    setSelectedId(responseId);
     setEditorOpen(false);
   }
 
@@ -475,11 +486,22 @@ function App() {
                 updateData={updateData}
                 isExample={isExample}
                 navigateToSource={navigateToSource}
+                navigateToQualResponse={navigateToQualResponse}
+              />
+            )}
+            {module === "quantitative" && <QuantitativePage data={data} updateData={updateData} isExample={isExample} />}
+            {module === "qualitative" && (
+              <QualitativePage
+                data={data}
+                updateData={updateData}
+                isExample={isExample}
+                focusResponseId={selectedId}
+                navigateToSource={navigateToSource}
               />
             )}
           </section>
           <aside className="detail-panel">
-            <DetailPanel data={data} module={module} selected={selected} navigateToSource={navigateToSource} />
+            <DetailPanel data={data} module={module} selected={selected} navigateToSource={navigateToSource} navigateToQualResponse={navigateToQualResponse} />
           </aside>
         </div>
       </main>
@@ -894,6 +916,7 @@ function EvidencePage({
   updateData,
   isExample,
   navigateToSource,
+  navigateToQualResponse,
 }: {
   data: WorkspaceData;
   selectedId: string;
@@ -901,6 +924,7 @@ function EvidencePage({
   updateData: (updater: (current: WorkspaceData) => WorkspaceData) => void;
   isExample: boolean;
   navigateToSource: (sourceId: string) => void;
+  navigateToQualResponse: (responseId: string) => void;
 }) {
   const [evidenceEditor, setEvidenceEditor] = useState(false);
   const [claimEditor, setClaimEditor] = useState(false);
@@ -975,6 +999,7 @@ function EvidencePage({
                 <div className="record-source">
                   <span>{source?.title ?? "원본 자료 없음"}</span>
                   {source && <button className="text-button" onClick={(event) => { event.stopPropagation(); navigateToSource(source.id); }}>자료 상세 ↗</button>}
+                  {evidence.qualitativeResponseId && <button className="text-button" onClick={(event) => { event.stopPropagation(); navigateToQualResponse(evidence.qualitativeResponseId!); }}>원본 응답 ↗</button>}
                 </div>
                 <div className="record-tags">{evidence.questionIds.map((id) => {
                   const question = data.questions.find((item) => item.id === id);
@@ -1028,7 +1053,7 @@ function EvidencePage({
 }
 
 function EvidenceEditor({ initial, sources, questions, onSave, onCancel }: { initial?: Evidence; sources: Source[]; questions: ResearchQuestion[]; onSave: (evidence: Evidence) => void; onCancel: () => void }) {
-  const [draft, setDraft] = useState(() => initial ?? createEntity({ sourceId: sources[0]?.id ?? "", excerpt: "", page: "", value: "", unit: "", questionIds: [] }));
+  const [draft, setDraft] = useState(() => initial ?? createEntity({ sourceId: sources[0]?.id ?? "", excerpt: "", page: "", value: "", unit: "", questionIds: [], qualitativeResponseId: null }));
   function set<K extends keyof Evidence>(key: K, value: Evidence[K]) {
     setDraft((current) => ({ ...current, [key]: value }));
   }
@@ -1083,11 +1108,13 @@ function DetailPanel({
   module,
   selected,
   navigateToSource,
+  navigateToQualResponse,
 }: {
   data: WorkspaceData;
   module: Module;
   selected: ProblemCandidate | ResearchQuestion | Source | Evidence | Claim | undefined;
   navigateToSource: (id: string) => void;
+  navigateToQualResponse: (id: string) => void;
 }) {
   if (!selected) {
     return <div className="detail-empty"><div className="detail-cross">＋</div><span className="eyebrow">DETAIL / CONTEXT</span><h2>항목을 선택하세요</h2><p>목록에서 한 항목을 선택하면 연결된 정보와 연구 맥락을 확인할 수 있습니다.</p><div className="detail-rule" /><small>각 기록에는 생성일과 수정일이 자동으로 관리됩니다.</small></div>;
@@ -1161,6 +1188,7 @@ function DetailPanel({
       {sourceUrl && <a className="source-link" href={sourceUrl} target="_blank" rel="noreferrer">원문 자료 열기 ↗</a>}
       {module === "sources" && "doi" in selected && selected.doi && <a className="source-link secondary-link" href={`https://doi.org/${encodeURIComponent(selected.doi.replace(/^https?:\/\/doi\.org\//, ""))}`} target="_blank" rel="noreferrer">DOI 확인 ↗</a>}
       {sourceId && <button className="source-link source-button" onClick={() => navigateToSource(sourceId)}>원본 자료 상세로 이동 ↗</button>}
+      {module === "evidence" && "qualitativeResponseId" in selected && selected.qualitativeResponseId && <button className="source-link source-button" onClick={() => navigateToQualResponse(selected.qualitativeResponseId!)}>원본 인터뷰 응답으로 이동 ↗</button>}
       <div className="detail-rule" />
       <p className="detail-footnote">자동 검증되지 않은 정보입니다. 원문과 연구 맥락을 직접 확인하세요.</p>
     </div>
