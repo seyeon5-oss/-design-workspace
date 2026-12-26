@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createEntity, defaultWorkspace, evaluateCandidate, removeCandidate, removeQuestion, removeSource, validateAndReadBackup, validateWorkspace } from "./domain";
+import { createEntity, defaultWorkspace, evaluateCandidate, removeCandidate, removeEvidence, removeQuestion, removeSource, validateAndReadBackup, validateWorkspace } from "./domain";
+import { SCHEMA_VERSION } from "./types";
 import type { Claim, ClaimEvidenceLink, Evidence, ProblemCandidate, ResearchQuestion, Source } from "./types";
 
 describe("research workspace domain", () => {
@@ -202,7 +203,7 @@ describe("research workspace domain", () => {
     expect(() =>
       validateAndReadBackup({
         format: "research-workspace",
-        schemaVersion: 2,
+        schemaVersion: SCHEMA_VERSION,
         exportedAt: new Date().toISOString(),
         data: workspace,
       }),
@@ -258,7 +259,7 @@ describe("research workspace domain", () => {
     };
 
     const migrated = validateWorkspace(legacy);
-    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
     expect(migrated.candidates).toEqual(workspace.candidates);
     expect(migrated.questions).toEqual(workspace.questions);
     expect(migrated.sources).toEqual(workspace.sources);
@@ -267,6 +268,9 @@ describe("research workspace domain", () => {
     expect(migrated.claimEvidenceLinks).toEqual(workspace.claimEvidenceLinks);
     expect(migrated.quantitativeDatasets).toEqual([]);
     expect(migrated.qualitativeStudies).toEqual([]);
+    expect(migrated.affinityCards).toEqual([]);
+    expect(migrated.causeDiagrams).toEqual([]);
+    expect(migrated.insights).toEqual([]);
   });
 
   it("accepts and upgrades a schema-v1 JSON backup", () => {
@@ -322,8 +326,8 @@ describe("research workspace domain", () => {
         evidence: phaseOne.evidence.map(({ qualitativeResponseId: _responseId, ...item }) => item),
       },
     });
-    expect(backup.schemaVersion).toBe(2);
-    expect(backup.data.schemaVersion).toBe(2);
+    expect(backup.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(backup.data.schemaVersion).toBe(SCHEMA_VERSION);
     expect(backup.data.criteria).toEqual(workspace.criteria);
     expect(backup.data.questions).toEqual(workspace.questions);
     expect(backup.data.sources).toEqual(workspace.sources);
@@ -333,5 +337,85 @@ describe("research workspace domain", () => {
       questionIds: [question.id],
       qualitativeResponseId: null,
     });
+  });
+
+  it("migrates schema-v2 analysis data while preserving existing datasets", () => {
+    const workspace = defaultWorkspace();
+    const dataset = createEntity({
+      name: "기존 정량 데이터",
+      sourceId: null,
+      origin: "processed" as const,
+      year: "2025",
+      region: "서울",
+      sampleSize: null,
+      variables: [],
+      rows: [],
+    });
+    workspace.quantitativeDatasets.push(dataset);
+    const schemaV2 = { ...workspace, schemaVersion: 2 };
+
+    const migrated = validateWorkspace(schemaV2);
+    expect(migrated.schemaVersion).toBe(SCHEMA_VERSION);
+    expect(migrated.quantitativeDatasets).toEqual([dataset]);
+    expect(migrated.affinityGroups).toEqual([]);
+    expect(migrated.spatialOpportunities).toEqual([]);
+  });
+
+  it("rejects orphaned analysis references in a backup", () => {
+    const workspace = defaultWorkspace();
+    workspace.affinityCards.push(createEntity({
+      evidenceId: "missing-evidence",
+      groupId: null,
+      x: 10,
+      y: 20,
+      classification: "normal" as const,
+    }));
+
+    expect(() => validateAndReadBackup({
+      format: "research-workspace",
+      schemaVersion: SCHEMA_VERSION,
+      exportedAt: new Date().toISOString(),
+      data: workspace,
+    })).toThrow(/참조 무결성/);
+  });
+
+  it("removes an evidence source reference from analysis without invalidating the workspace", () => {
+    const workspace = defaultWorkspace();
+    const source = createEntity({
+      title: "자료", type: "보고서" as const, author: "", publisher: "", publishedAt: "", url: "", doi: "",
+      subject: "", region: "", studyPeriod: "", sampleSize: "", method: "", summary: "",
+      verification: "unchecked" as const, limitations: "", questionIds: [],
+    }) as Source;
+    const evidence = createEntity({
+      sourceId: source.id, excerpt: "근거", page: "", value: "", unit: "", questionIds: [], qualitativeResponseId: null,
+    }) as Evidence;
+    const group = createEntity({ name: "그룹", parentId: null, x: 0, y: 0, representativeEvidenceId: evidence.id, insight: "" });
+    const card = createEntity({ evidenceId: evidence.id, groupId: group.id, x: 0, y: 0, classification: "normal" as const });
+    const diagram = createEntity({ title: "문제 트리", type: "problem-tree" as const });
+    const node = createEntity({
+      diagramId: diagram.id, kind: "cause" as const, title: "원인", description: "", rationale: "",
+      confidence: "hypothesis" as const, evidenceIds: [evidence.id], x: 0, y: 0,
+    });
+    const insight = createEntity({
+      title: "인사이트", observation: "", users: "", context: "", repeatedPattern: "", interpretation: "",
+      solutionLimits: "", spatialImplication: "", validationNeeded: "", affinityGroupIds: [], causeNodeIds: [],
+      quantitativeDatasetIds: [], qualitativeStudyIds: [],
+    });
+    const evidenceLink = createEntity({ insightId: insight.id, evidenceId: evidence.id, relation: "support" as const });
+    workspace.sources.push(source);
+    workspace.evidence.push(evidence);
+    workspace.affinityGroups.push(group);
+    workspace.affinityCards.push(card);
+    workspace.causeDiagrams.push(diagram);
+    workspace.causeNodes.push(node);
+    workspace.insights.push(insight);
+    workspace.insightEvidenceLinks.push(evidenceLink);
+
+    const removed = removeEvidence(workspace, evidence.id);
+    expect(removed.affinityCards).toEqual([]);
+    expect(removed.affinityGroups[0].representativeEvidenceId).toBeNull();
+    expect(removed.causeNodes[0].evidenceIds).toEqual([]);
+    expect(removed.insightEvidenceLinks).toEqual([]);
+    expect(validateWorkspace(removed)).toEqual(removed);
   });
 });

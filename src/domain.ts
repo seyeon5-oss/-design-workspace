@@ -1,6 +1,9 @@
 import {
   SCHEMA_VERSION,
   type BackupFile,
+  type CauseDiagramType,
+  type CauseNodeKind,
+  type CauseRelation,
   type DataType,
   type DatasetOrigin,
   type Entity,
@@ -36,6 +39,14 @@ export function defaultWorkspace(): WorkspaceData {
     claimEvidenceLinks: [],
     quantitativeDatasets: [],
     qualitativeStudies: [],
+    affinityGroups: [],
+    affinityCards: [],
+    causeDiagrams: [],
+    causeNodes: [],
+    causeEdges: [],
+    insights: [],
+    insightEvidenceLinks: [],
+    spatialOpportunities: [],
   };
 }
 
@@ -98,6 +109,14 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
     "claimEvidenceLinks",
     "quantitativeDatasets",
     "qualitativeStudies",
+    "affinityGroups",
+    "affinityCards",
+    "causeDiagrams",
+    "causeNodes",
+    "causeEdges",
+    "insights",
+    "insightEvidenceLinks",
+    "spatialOpportunities",
   ];
   if (!collections.every((key) => hasEntities(value[key]))) {
     throw new Error("데이터 형식이 올바르지 않습니다. 필수 목록 또는 개체 ID를 확인해 주세요.");
@@ -120,6 +139,10 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
   const datasetOrigins: DatasetOrigin[] = ["original", "processed"];
   const codeCategories: QualitativeCodeCategory[] = ["behavior", "emotion", "need", "discomfort", "environment", "custom"];
   const responseTypes: QualitativeResponseType[] = ["standard", "representative", "contradiction", "exception"];
+  const confidenceValues = ["documented", "interpretation", "hypothesis"];
+  const diagramTypes: CauseDiagramType[] = ["problem-tree", "cause-effect", "stakeholder", "user-space"];
+  const nodeKinds: CauseNodeKind[] = ["problem", "cause", "effect", "stakeholder", "user", "space", "environment", "need", "other"];
+  const causeRelations: CauseRelation[] = ["causes", "contributes", "influences", "supports", "conflicts", "depends-on", "interacts-with"];
   if (
     !data.criteria.every((criterion) => typeof criterion.name === "string" && Number.isFinite(criterion.weight) && criterion.weight >= 0) ||
     !data.candidates.every(
@@ -234,6 +257,70 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
             hasStrings(annotation.codeIds),
         ),
     )
+    ||
+    !data.affinityGroups.every(
+      (group) =>
+        typeof group.name === "string" &&
+        (group.parentId === null || typeof group.parentId === "string") &&
+        Number.isFinite(group.x) &&
+        Number.isFinite(group.y) &&
+        (group.representativeEvidenceId === null || typeof group.representativeEvidenceId === "string") &&
+        typeof group.insight === "string",
+    ) ||
+    !data.affinityCards.every(
+      (card) =>
+        typeof card.evidenceId === "string" &&
+        (card.groupId === null || typeof card.groupId === "string") &&
+        Number.isFinite(card.x) &&
+        Number.isFinite(card.y) &&
+        ["normal", "contradiction", "exception"].includes(card.classification),
+    ) ||
+    !data.causeDiagrams.every(
+      (diagram) => typeof diagram.title === "string" && diagramTypes.includes(diagram.type),
+    ) ||
+    !data.causeNodes.every(
+      (node) =>
+        typeof node.diagramId === "string" &&
+        nodeKinds.includes(node.kind) &&
+        typeof node.title === "string" &&
+        typeof node.description === "string" &&
+        typeof node.rationale === "string" &&
+        confidenceValues.includes(node.confidence) &&
+        hasStrings(node.evidenceIds) &&
+        Number.isFinite(node.x) &&
+        Number.isFinite(node.y),
+    ) ||
+    !data.causeEdges.every(
+      (edge) =>
+        typeof edge.diagramId === "string" &&
+        typeof edge.sourceNodeId === "string" &&
+        typeof edge.targetNodeId === "string" &&
+        causeRelations.includes(edge.relation) &&
+        typeof edge.rationale === "string" &&
+        confidenceValues.includes(edge.confidence) &&
+        hasStrings(edge.evidenceIds),
+    ) ||
+    !data.insights.every(
+      (insight) =>
+        ["title", "observation", "users", "context", "repeatedPattern", "interpretation", "solutionLimits", "spatialImplication", "validationNeeded"]
+          .every((key) => typeof insight[key as keyof typeof insight] === "string") &&
+        hasStrings(insight.affinityGroupIds) &&
+        hasStrings(insight.causeNodeIds) &&
+        hasStrings(insight.quantitativeDatasetIds) &&
+        hasStrings(insight.qualitativeStudyIds),
+    ) ||
+    !data.insightEvidenceLinks.every(
+      (link) =>
+        typeof link.insightId === "string" &&
+        typeof link.evidenceId === "string" &&
+        ["support", "contradiction", "exception"].includes(link.relation),
+    ) ||
+    !data.spatialOpportunities.every(
+      (opportunity) =>
+        typeof opportunity.insightId === "string" &&
+        ["problemSpace", "affectedBehavior", "unmetNeed", "changeableConditions", "nonSpatialNeeds", "potentialPrograms", "expectedEffects", "validationMethod", "limitations"]
+          .every((key) => typeof opportunity[key as keyof typeof opportunity] === "string"),
+    )
   ) {
     throw new Error("일부 필드의 데이터 형식이 올바르지 않습니다.");
   }
@@ -242,6 +329,13 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
   const candidateIds = new Set(data.candidates.map((candidate) => candidate.id));
   const questionIds = new Set(data.questions.map((question) => question.id));
   const sourceIds = new Set(data.sources.map((source) => source.id));
+  const evidenceIds = new Set(data.evidence.map((evidence) => evidence.id));
+  const affinityGroupIds = new Set(data.affinityGroups.map((group) => group.id));
+  const diagramIds = new Set(data.causeDiagrams.map((diagram) => diagram.id));
+  const causeNodeIds = new Set(data.causeNodes.map((node) => node.id));
+  const insightIds = new Set(data.insights.map((insight) => insight.id));
+  const quantitativeDatasetIds = new Set(data.quantitativeDatasets.map((dataset) => dataset.id));
+  const qualitativeStudyIds = new Set(data.qualitativeStudies.map((study) => study.id));
   const qualitativeResponses = new Map(
     data.qualitativeStudies.flatMap((study) => study.responses.map((response) => [response.id, study] as const)),
   );
@@ -256,6 +350,17 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
       ...study.annotations,
     ]),
   ];
+  const affinityGroupsById = new Map(data.affinityGroups.map((group) => [group.id, group]));
+  const hasAffinityHierarchyCycle = data.affinityGroups.some((group) => {
+    const visited = new Set<string>();
+    let current: typeof group | undefined = group;
+    while (current) {
+      if (visited.has(current.id)) return true;
+      visited.add(current.id);
+      current = current.parentId ? affinityGroupsById.get(current.parentId) : undefined;
+    }
+    return false;
+  });
   if (
     new Set([...all, ...nestedEntities].map((entity) => entity.id)).size !== all.length + nestedEntities.length ||
     data.candidates.some((candidate) => Object.keys(candidate.scores).some((id) => !criterionIds.has(id))) ||
@@ -299,6 +404,47 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
         new Set(study.responses.map((response) => response.id)).size !== study.responses.length ||
         new Set(study.annotations.map((annotation) => annotation.id)).size !== study.annotations.length,
     ) ||
+    data.affinityGroups.some(
+      (group) =>
+        (group.parentId !== null && (!affinityGroupIds.has(group.parentId) || group.parentId === group.id)) ||
+        (group.representativeEvidenceId !== null && !evidenceIds.has(group.representativeEvidenceId)),
+    ) ||
+    hasAffinityHierarchyCycle ||
+    new Set(data.affinityCards.map((card) => card.evidenceId)).size !== data.affinityCards.length ||
+    data.affinityCards.some(
+      (card) =>
+        !evidenceIds.has(card.evidenceId) ||
+        (card.groupId !== null && !affinityGroupIds.has(card.groupId)),
+    ) ||
+    data.causeNodes.some(
+      (node) => !diagramIds.has(node.diagramId) || node.evidenceIds.some((id) => !evidenceIds.has(id)),
+    ) ||
+    data.causeEdges.some(
+      (edge) =>
+        !diagramIds.has(edge.diagramId) ||
+        !causeNodeIds.has(edge.sourceNodeId) ||
+        !causeNodeIds.has(edge.targetNodeId) ||
+        edge.sourceNodeId === edge.targetNodeId ||
+        data.causeNodes.some(
+          (node) => (node.id === edge.sourceNodeId || node.id === edge.targetNodeId) && node.diagramId !== edge.diagramId,
+        ) ||
+        edge.evidenceIds.some((id) => !evidenceIds.has(id)),
+    ) ||
+    data.insights.some(
+      (insight) =>
+        insight.affinityGroupIds.some((id) => !affinityGroupIds.has(id)) ||
+        insight.causeNodeIds.some((id) => !causeNodeIds.has(id)) ||
+        insight.quantitativeDatasetIds.some((id) => !quantitativeDatasetIds.has(id)) ||
+        insight.qualitativeStudyIds.some((id) => !qualitativeStudyIds.has(id)) ||
+        [insight.affinityGroupIds, insight.causeNodeIds, insight.quantitativeDatasetIds, insight.qualitativeStudyIds]
+          .some((ids) => new Set(ids).size !== ids.length),
+    ) ||
+    data.insightEvidenceLinks.some(
+      (link) => !insightIds.has(link.insightId) || !evidenceIds.has(link.evidenceId),
+    ) ||
+    new Set(data.insightEvidenceLinks.map((link) => `${link.insightId}:${link.evidenceId}`)).size !== data.insightEvidenceLinks.length ||
+    new Set(data.spatialOpportunities.map((opportunity) => opportunity.insightId)).size !== data.spatialOpportunities.length ||
+    data.spatialOpportunities.some((opportunity) => !insightIds.has(opportunity.insightId)) ||
     data.claimEvidenceLinks.some(
       (link) => !data.evidence.some((evidence) => evidence.id === link.evidenceId) || !data.claims.some((claim) => claim.id === link.claimId),
     ) ||
@@ -315,18 +461,34 @@ export function migrateWorkspace(value: unknown): WorkspaceData {
     if (!Array.isArray(value.evidence)) {
       throw new Error("데이터 형식이 올바르지 않습니다. 근거 목록을 확인해 주세요.");
     }
-    const migrated = {
+    value = {
       ...value,
-      schemaVersion: SCHEMA_VERSION,
       evidence: value.evidence.map((evidence) =>
         isRecord(evidence) ? { ...evidence, qualitativeResponseId: null } : evidence,
       ),
       quantitativeDatasets: [],
       qualitativeStudies: [],
     };
-    return validateCurrentWorkspace(migrated);
   }
-  return validateCurrentWorkspace(value);
+  if (!isRecord(value) || (value.schemaVersion !== 1 && value.schemaVersion !== 2 && value.schemaVersion !== SCHEMA_VERSION)) {
+    throw new Error(`지원하지 않는 데이터 스키마입니다. 현재 버전: ${SCHEMA_VERSION}`);
+  }
+  const analysisCollections = [
+    "affinityGroups",
+    "affinityCards",
+    "causeDiagrams",
+    "causeNodes",
+    "causeEdges",
+    "insights",
+    "insightEvidenceLinks",
+    "spatialOpportunities",
+  ];
+  const migrated = {
+    ...value,
+    schemaVersion: SCHEMA_VERSION,
+    ...Object.fromEntries(analysisCollections.map((key) => [key, value[key] === undefined ? [] : value[key]])),
+  };
+  return validateCurrentWorkspace(migrated);
 }
 
 export function validateWorkspace(value: unknown): WorkspaceData {
@@ -337,7 +499,7 @@ export function validateBackup(value: unknown): BackupFile {
   if (
     !isRecord(value) ||
     value.format !== "research-workspace" ||
-    ![1, SCHEMA_VERSION].includes(value.schemaVersion as number) ||
+    ![1, 2, SCHEMA_VERSION].includes(value.schemaVersion as number) ||
     typeof value.exportedAt !== "string" ||
     !isRecord(value.data) ||
     value.data.schemaVersion !== value.schemaVersion
@@ -382,6 +544,47 @@ export function removeSource(data: WorkspaceData, sourceId: string): WorkspaceDa
     qualitativeStudies: data.qualitativeStudies.map((study) =>
       study.sourceId === sourceId ? { ...study, sourceId: null, updatedAt: now } : study,
     ),
+    affinityCards: data.affinityCards.filter((card) => !removedEvidenceIds.has(card.evidenceId)),
+    affinityGroups: data.affinityGroups.map((group) =>
+      group.representativeEvidenceId && removedEvidenceIds.has(group.representativeEvidenceId)
+        ? { ...group, representativeEvidenceId: null, updatedAt: now }
+        : group,
+    ),
+    causeNodes: data.causeNodes.map((node) => {
+      const evidenceIds = node.evidenceIds.filter((id) => !removedEvidenceIds.has(id));
+      return evidenceIds.length === node.evidenceIds.length ? node : { ...node, evidenceIds, updatedAt: now };
+    }),
+    causeEdges: data.causeEdges.map((edge) => {
+      const evidenceIds = edge.evidenceIds.filter((id) => !removedEvidenceIds.has(id));
+      return evidenceIds.length === edge.evidenceIds.length ? edge : { ...edge, evidenceIds, updatedAt: now };
+    }),
+    insightEvidenceLinks: data.insightEvidenceLinks.filter((link) => !removedEvidenceIds.has(link.evidenceId)),
+  };
+}
+
+export function removeEvidence(data: WorkspaceData, evidenceId: string): WorkspaceData {
+  const now = new Date().toISOString();
+  return {
+    ...data,
+    evidence: data.evidence.filter((evidence) => evidence.id !== evidenceId),
+    claimEvidenceLinks: data.claimEvidenceLinks.filter((link) => link.evidenceId !== evidenceId),
+    affinityCards: data.affinityCards.filter((card) => card.evidenceId !== evidenceId),
+    affinityGroups: data.affinityGroups.map((group) =>
+      group.representativeEvidenceId === evidenceId
+        ? { ...group, representativeEvidenceId: null, updatedAt: now }
+        : group,
+    ),
+    causeNodes: data.causeNodes.map((node) =>
+      node.evidenceIds.includes(evidenceId)
+        ? { ...node, evidenceIds: node.evidenceIds.filter((id) => id !== evidenceId), updatedAt: now }
+        : node,
+    ),
+    causeEdges: data.causeEdges.map((edge) =>
+      edge.evidenceIds.includes(evidenceId)
+        ? { ...edge, evidenceIds: edge.evidenceIds.filter((id) => id !== evidenceId), updatedAt: now }
+        : edge,
+    ),
+    insightEvidenceLinks: data.insightEvidenceLinks.filter((link) => link.evidenceId !== evidenceId),
   };
 }
 

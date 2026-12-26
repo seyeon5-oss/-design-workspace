@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export interface Entity {
   id: string;
@@ -168,6 +168,90 @@ export interface QualitativeStudy extends Entity {
   annotations: QualitativeAnnotation[];
 }
 
+export type AnalysisConfidence = "documented" | "interpretation" | "hypothesis";
+export type CauseDiagramType = "problem-tree" | "cause-effect" | "stakeholder" | "user-space";
+export type CauseNodeKind = "problem" | "cause" | "effect" | "stakeholder" | "user" | "space" | "environment" | "need" | "other";
+export type CauseRelation = "causes" | "contributes" | "influences" | "supports" | "conflicts" | "depends-on" | "interacts-with";
+
+export interface AffinityGroup extends Entity {
+  name: string;
+  parentId: string | null;
+  x: number;
+  y: number;
+  representativeEvidenceId: string | null;
+  insight: string;
+}
+
+export interface AffinityCard extends Entity {
+  evidenceId: string;
+  groupId: string | null;
+  x: number;
+  y: number;
+  classification: "normal" | "contradiction" | "exception";
+}
+
+export interface CauseDiagram extends Entity {
+  title: string;
+  type: CauseDiagramType;
+}
+
+export interface CauseNode extends Entity {
+  diagramId: string;
+  kind: CauseNodeKind;
+  title: string;
+  description: string;
+  rationale: string;
+  confidence: AnalysisConfidence;
+  evidenceIds: string[];
+  x: number;
+  y: number;
+}
+
+export interface CauseEdge extends Entity {
+  diagramId: string;
+  sourceNodeId: string;
+  targetNodeId: string;
+  relation: CauseRelation;
+  rationale: string;
+  confidence: AnalysisConfidence;
+  evidenceIds: string[];
+}
+
+export interface Insight extends Entity {
+  title: string;
+  observation: string;
+  users: string;
+  context: string;
+  repeatedPattern: string;
+  interpretation: string;
+  solutionLimits: string;
+  spatialImplication: string;
+  validationNeeded: string;
+  affinityGroupIds: string[];
+  causeNodeIds: string[];
+  quantitativeDatasetIds: string[];
+  qualitativeStudyIds: string[];
+}
+
+export interface InsightEvidenceLink extends Entity {
+  insightId: string;
+  evidenceId: string;
+  relation: "support" | "contradiction" | "exception";
+}
+
+export interface SpatialOpportunity extends Entity {
+  insightId: string;
+  problemSpace: string;
+  affectedBehavior: string;
+  unmetNeed: string;
+  changeableConditions: string;
+  nonSpatialNeeds: string;
+  potentialPrograms: string;
+  expectedEffects: string;
+  validationMethod: string;
+  limitations: string;
+}
+
 export interface WorkspaceData {
   schemaVersion: number;
   criteria: EvaluationCriterion[];
@@ -179,6 +263,14 @@ export interface WorkspaceData {
   claimEvidenceLinks: ClaimEvidenceLink[];
   quantitativeDatasets: QuantitativeDataset[];
   qualitativeStudies: QualitativeStudy[];
+  affinityGroups: AffinityGroup[];
+  affinityCards: AffinityCard[];
+  causeDiagrams: CauseDiagram[];
+  causeNodes: CauseNode[];
+  causeEdges: CauseEdge[];
+  insights: Insight[];
+  insightEvidenceLinks: InsightEvidenceLink[];
+  spatialOpportunities: SpatialOpportunity[];
 }
 
 export interface BackupFile {
