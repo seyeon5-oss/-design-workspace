@@ -393,3 +393,12 @@ button.stage-title:hover { background: var(--color-primary-soft, #eaf0fe); }
 @media (max-width: 640px) { .stage-tabs { border-radius: 16px; } .stage-link-text small { display: none; } }
 @media print { .stage-tabs { display: none !important; } }
 .analysis-board-actions { flex-wrap: wrap; max-width: 100%; }
+@media (max-width: 1080px) {
+  .stage-nav.simple { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; overflow: visible; padding-bottom: 0; }
+  .stage-link { flex-direction: column; align-items: flex-start; gap: 4px; padding: 10px; }
+  .stage-link-text small { display: none; }
+  .stage-link-count { font-size: 11px; }
+}
+@media (max-width: 480px) {
+  .stage-nav.simple { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
