@@ -11,6 +11,10 @@ import {
 } from "./domain";
 import { exampleWorkspace } from "./sampleData";
 import AnalysisPage from "./AnalysisPage";
+import CaseStudyPage from "./CaseStudyPage";
+import ArgumentMapPage from "./ArgumentMapPage";
+import LogicReviewPage from "./LogicReviewPage";
+import CounterargumentPage from "./CounterargumentPage";
 import QuantitativePage from "./QuantitativePage";
 import QualitativePage from "./QualitativePage";
 import { loadWorkspace, saveWorkspace } from "./storage";
@@ -30,7 +34,7 @@ import type {
   WorkspaceData,
 } from "./types";
 
-type Module = "issues" | "questions" | "sources" | "evidence" | "quantitative" | "qualitative" | "affinity" | "causes" | "insights" | "spatial";
+type Module = "issues" | "questions" | "sources" | "evidence" | "quantitative" | "qualitative" | "affinity" | "causes" | "insights" | "spatial" | "cases" | "arguments" | "logic" | "counterarguments";
 type Dataset = "project" | "example";
 
 const MODULES: { id: Module; label: string; english: string; number: string }[] = [
@@ -44,6 +48,10 @@ const MODULES: { id: Module; label: string; english: string; number: string }[] 
   { id: "causes", label: "원인·구조 분석", english: "CAUSE ANALYSIS", number: "08" },
   { id: "insights", label: "인사이트 맵", english: "INSIGHT MAPPING", number: "09" },
   { id: "spatial", label: "공간 개입 검토", english: "SPATIAL OPPORTUNITY", number: "10" },
+  { id: "cases", label: "사례 연구", english: "CASE STUDY", number: "11" },
+  { id: "arguments", label: "논증 맵", english: "ARGUMENT MAP", number: "12" },
+  { id: "logic", label: "논리 검토", english: "LOGIC REVIEW", number: "13" },
+  { id: "counterarguments", label: "반론 · 주장 이력", english: "COUNTERARGUMENT", number: "14" },
 ];
 
 const SOURCE_TYPES: SourceType[] = ["논문", "기사", "통계", "보고서", "인터뷰", "설문", "현장 조사", "공간 사례"];
@@ -515,6 +523,10 @@ function App() {
                 navigateToQualResponse={navigateToQualResponse}
               />
             )}
+            {module === "cases" && <CaseStudyPage data={data} updateData={updateData} isExample={isExample} navigateToSource={navigateToSource} />}
+            {module === "arguments" && <ArgumentMapPage data={data} updateData={updateData} isExample={isExample} navigateToSource={navigateToSource} navigateToQualResponse={navigateToQualResponse} />}
+            {module === "logic" && <LogicReviewPage data={data} updateData={updateData} isExample={isExample} />}
+            {module === "counterarguments" && <CounterargumentPage data={data} updateData={updateData} isExample={isExample} />}
           </section>
           <aside className="detail-panel">
             <DetailPanel data={data} module={module} selected={selected} navigateToSource={navigateToSource} navigateToQualResponse={navigateToQualResponse} />

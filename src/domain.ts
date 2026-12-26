@@ -47,6 +47,16 @@ export function defaultWorkspace(): WorkspaceData {
     insights: [],
     insightEvidenceLinks: [],
     spatialOpportunities: [],
+    caseStudies: [],
+    caseStudyAssets: [],
+    caseComparisonCriteria: [],
+    argumentMaps: [],
+    argumentMapNodes: [],
+    argumentMapReferences: [],
+    argumentMapEdges: [],
+    logicReviews: [],
+    counterarguments: [],
+    claimRevisions: [],
   };
 }
 
@@ -117,6 +127,16 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
     "insights",
     "insightEvidenceLinks",
     "spatialOpportunities",
+    "caseStudies",
+    "caseStudyAssets",
+    "caseComparisonCriteria",
+    "argumentMaps",
+    "argumentMapNodes",
+    "argumentMapReferences",
+    "argumentMapEdges",
+    "logicReviews",
+    "counterarguments",
+    "claimRevisions",
   ];
   if (!collections.every((key) => hasEntities(value[key]))) {
     throw new Error("데이터 형식이 올바르지 않습니다. 필수 목록 또는 개체 ID를 확인해 주세요.");
@@ -143,6 +163,16 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
   const diagramTypes: CauseDiagramType[] = ["problem-tree", "cause-effect", "stakeholder", "user-space"];
   const nodeKinds: CauseNodeKind[] = ["problem", "cause", "effect", "stakeholder", "user", "space", "environment", "need", "other"];
   const causeRelations: CauseRelation[] = ["causes", "contributes", "influences", "supports", "conflicts", "depends-on", "interacts-with"];
+  const caseEffectStatuses = ["not-assessed", "reported", "partially-verified", "verified", "disputed"];
+  const argumentNodeKinds = ["claim", "evidence", "insight", "spatial-opportunity", "counterargument", "other"];
+  const argumentSourceKinds = ["claim", "evidence", "insight", "spatial-opportunity"];
+  const argumentReferenceRelations = ["supports", "opposes", "qualifies", "contextualizes", "questions", "derives-from"];
+  const argumentRelations = ["supports", "rebuts", "qualifies", "depends-on", "leads-to", "contradicts", "responds-to"];
+  const logicReviewStages = ["case-study", "argument-map", "counterargument"];
+  const logicReviewStatuses = ["not-reviewed", "in-review", "reviewed", "needs-revision"];
+  const counterargumentStatuses = ["unreviewed", "in-review", "reviewed", "needs-verification"];
+  const counterargumentImpacts = ["unknown", "low", "moderate", "high"];
+  const revisionDispositions = ["maintained", "modified", "suspended", "withdrawn"];
   if (
     !data.criteria.every((criterion) => typeof criterion.name === "string" && Number.isFinite(criterion.weight) && criterion.weight >= 0) ||
     !data.candidates.every(
@@ -321,6 +351,93 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
         ["problemSpace", "affectedBehavior", "unmetNeed", "changeableConditions", "nonSpatialNeeds", "potentialPrograms", "expectedEffects", "validationMethod", "limitations"]
           .every((key) => typeof opportunity[key as keyof typeof opportunity] === "string"),
     )
+    ||
+    !data.caseStudies.every(
+      (item) =>
+        ["title", "location", "country", "year", "designer", "projectType", "description", "context", "users", "problem", "intervention",
+          "siteConditions", "spatialProgram", "spatialOrganization", "accessAndCirculation", "environmentalDesign", "spatialAnalysis",
+          "policyContext", "operationModel", "fundingModel", "managementMaintenance", "nonSpatialConstraints", "nonSpatialAnalysis",
+          "reportedEffects", "verifiedEffects", "verificationMethod", "visualSimilarityRationale",
+          "problemSolutionSimilarityRationale"].every((key) => typeof item[key as keyof typeof item] === "string") &&
+        caseEffectStatuses.includes(item.effectVerification) &&
+        (item.visualSimilarity === null || (Number.isFinite(item.visualSimilarity) && item.visualSimilarity >= 1 && item.visualSimilarity <= 5)) &&
+        (item.problemSolutionSimilarity === null || (Number.isFinite(item.problemSolutionSimilarity) && item.problemSolutionSimilarity >= 1 && item.problemSolutionSimilarity <= 5)) &&
+        hasStrings(item.sourceIds) &&
+        hasStrings(item.evidenceIds) &&
+        isRecord(item.comparisonScores) &&
+        Object.values(item.comparisonScores).every((score) => score === null || typeof score === "string" || (typeof score === "number" && Number.isFinite(score))),
+    ) ||
+    !data.caseStudyAssets.every(
+      (asset) =>
+        typeof asset.caseStudyId === "string" &&
+        typeof asset.fileName === "string" &&
+        typeof asset.mediaType === "string" &&
+        asset.mediaType.startsWith("image/") &&
+        Number.isSafeInteger(asset.sizeBytes) &&
+        asset.sizeBytes >= 0 &&
+        typeof asset.dataUrl === "string" &&
+        asset.dataUrl.startsWith(`data:${asset.mediaType};base64,`) &&
+        ["image", "drawing"].includes(asset.kind),
+    ) ||
+    !data.caseComparisonCriteria.every(
+      (criterion) =>
+        typeof criterion.name === "string" &&
+        ["numeric", "qualitative"].includes(criterion.kind) &&
+        Number.isFinite(criterion.weight) &&
+        criterion.weight >= 0,
+    ) ||
+    !data.argumentMaps.every((map) => typeof map.title === "string") ||
+    !data.argumentMapNodes.every(
+      (node) =>
+        typeof node.mapId === "string" &&
+        argumentNodeKinds.includes(node.kind) &&
+        typeof node.text === "string" &&
+        Number.isFinite(node.x) &&
+        Number.isFinite(node.y),
+    ) ||
+    !data.argumentMapReferences.every(
+      (reference) =>
+        typeof reference.mapId === "string" &&
+        typeof reference.nodeId === "string" &&
+        argumentSourceKinds.includes(reference.sourceKind) &&
+        typeof reference.sourceId === "string" &&
+        argumentReferenceRelations.includes(reference.relation),
+    ) ||
+    !data.argumentMapEdges.every(
+      (edge) =>
+        typeof edge.mapId === "string" &&
+        typeof edge.sourceNodeId === "string" &&
+        typeof edge.targetNodeId === "string" &&
+        argumentRelations.includes(edge.relation) &&
+        typeof edge.rationale === "string",
+    ) ||
+    !data.logicReviews.every(
+      (review) =>
+        logicReviewStages.includes(review.stage) &&
+        (review.targetId === null || typeof review.targetId === "string") &&
+        logicReviewStatuses.includes(review.status) &&
+        typeof review.reviewNotes === "string" &&
+        isRecord(review.userChecks) &&
+        ["evidenceReviewed", "sourceReviewed", "causalityReviewed", "referencesResolved", "spatialRelevanceReviewed", "counterargumentsReviewed"]
+          .every((key) => typeof review.userChecks[key as keyof typeof review.userChecks] === "boolean"),
+    ) ||
+    !data.counterarguments.every(
+      (item) =>
+        (item.claimId === null || typeof item.claimId === "string") &&
+        ["targetClaim", "designProposal", "stakeholderPerspective", "alternativeCause", "nonSpatialSolution", "applicableConditions", "verificationNeeds"]
+          .every((key) => typeof item[key as keyof typeof item] === "string") &&
+        hasStrings(item.opposingEvidenceIds) &&
+        hasStrings(item.caseStudyIds) &&
+        counterargumentStatuses.includes(item.reviewStatus) &&
+        counterargumentImpacts.includes(item.impact),
+    ) ||
+    !data.claimRevisions.every(
+      (revision) =>
+        typeof revision.counterargumentId === "string" &&
+        typeof revision.claimText === "string" &&
+        revisionDispositions.includes(revision.disposition) &&
+        typeof revision.rationale === "string",
+    )
   ) {
     throw new Error("일부 필드의 데이터 형식이 올바르지 않습니다.");
   }
@@ -336,6 +453,11 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
   const insightIds = new Set(data.insights.map((insight) => insight.id));
   const quantitativeDatasetIds = new Set(data.quantitativeDatasets.map((dataset) => dataset.id));
   const qualitativeStudyIds = new Set(data.qualitativeStudies.map((study) => study.id));
+  const caseStudyIds = new Set(data.caseStudies.map((item) => item.id));
+  const comparisonCriterionIds = new Set(data.caseComparisonCriteria.map((item) => item.id));
+  const argumentMapIds = new Set(data.argumentMaps.map((item) => item.id));
+  const argumentMapNodeIds = new Set(data.argumentMapNodes.map((item) => item.id));
+  const counterargumentIds = new Set(data.counterarguments.map((item) => item.id));
   const qualitativeResponses = new Map(
     data.qualitativeStudies.flatMap((study) => study.responses.map((response) => [response.id, study] as const)),
   );
@@ -445,6 +567,61 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
     new Set(data.insightEvidenceLinks.map((link) => `${link.insightId}:${link.evidenceId}`)).size !== data.insightEvidenceLinks.length ||
     new Set(data.spatialOpportunities.map((opportunity) => opportunity.insightId)).size !== data.spatialOpportunities.length ||
     data.spatialOpportunities.some((opportunity) => !insightIds.has(opportunity.insightId)) ||
+    data.caseStudies.some(
+      (item) =>
+        item.sourceIds.some((id) => !sourceIds.has(id)) ||
+        item.evidenceIds.some((id) => !evidenceIds.has(id)) ||
+        Object.keys(item.comparisonScores).some((id) => !comparisonCriterionIds.has(id)),
+    ) ||
+    data.caseStudyAssets.some((asset) => !caseStudyIds.has(asset.caseStudyId)) ||
+    data.caseStudies.some((item) => new Set(item.sourceIds).size !== item.sourceIds.length) ||
+    data.caseStudies.some((item) =>
+      Object.entries(item.comparisonScores).some(([id, score]) => {
+        const criterion = data.caseComparisonCriteria.find((entry) => entry.id === id);
+        return !criterion || (score !== null && (criterion.kind === "numeric"
+          ? typeof score !== "number" || score < 1 || score > 5
+          : typeof score !== "string"));
+      }),
+    ) ||
+    data.argumentMapNodes.some((node) => !argumentMapIds.has(node.mapId)) ||
+    data.argumentMapReferences.some(
+      (reference) =>
+        !argumentMapIds.has(reference.mapId) ||
+        !argumentMapNodeIds.has(reference.nodeId) ||
+        data.argumentMapNodes.some((node) => node.id === reference.nodeId && node.mapId !== reference.mapId) ||
+        (reference.sourceKind === "evidence" && !evidenceIds.has(reference.sourceId)) ||
+        (reference.sourceKind === "claim" && !data.claims.some((claim) => claim.id === reference.sourceId)) ||
+        (reference.sourceKind === "insight" && !insightIds.has(reference.sourceId)) ||
+        (reference.sourceKind === "spatial-opportunity" && !data.spatialOpportunities.some((item) => item.id === reference.sourceId)),
+    ) ||
+    new Set(data.argumentMapReferences.map((item) => `${item.mapId}:${item.nodeId}:${item.sourceKind}:${item.sourceId}:${item.relation}`)).size !== data.argumentMapReferences.length ||
+    data.argumentMapEdges.some(
+      (edge) =>
+        !argumentMapIds.has(edge.mapId) ||
+        !argumentMapNodeIds.has(edge.sourceNodeId) ||
+        !argumentMapNodeIds.has(edge.targetNodeId) ||
+        edge.sourceNodeId === edge.targetNodeId ||
+        data.argumentMapNodes.some((node) => (node.id === edge.sourceNodeId || node.id === edge.targetNodeId) && node.mapId !== edge.mapId),
+    ) ||
+    new Set(data.argumentMapEdges.map((item) => `${item.mapId}:${item.sourceNodeId}:${item.targetNodeId}:${item.relation}`)).size !== data.argumentMapEdges.length ||
+    data.logicReviews.some(
+      (review) =>
+        (review.stage === "case-study" && review.targetId !== null && !caseStudyIds.has(review.targetId)) ||
+        (review.stage === "argument-map" && review.targetId !== null && !argumentMapIds.has(review.targetId)) ||
+        (review.stage === "counterargument" && review.targetId !== null && !counterargumentIds.has(review.targetId)),
+    ) ||
+    new Set(data.logicReviews.filter((item) => item.targetId !== null).map((item) => `${item.stage}:${item.targetId}`)).size !==
+      data.logicReviews.filter((item) => item.targetId !== null).length ||
+    data.counterarguments.some(
+      (item) =>
+        (item.claimId !== null && !data.claims.some((claim) => claim.id === item.claimId)) ||
+        item.opposingEvidenceIds.some((id) => !evidenceIds.has(id)) ||
+        item.caseStudyIds.some((id) => !caseStudyIds.has(id)) ||
+        new Set(item.opposingEvidenceIds).size !== item.opposingEvidenceIds.length ||
+        new Set(item.caseStudyIds).size !== item.caseStudyIds.length,
+    ) ||
+    data.claimRevisions.some((revision) => !counterargumentIds.has(revision.counterargumentId)) ||
+    new Set(data.caseComparisonCriteria.map((criterion) => criterion.name.trim().toLocaleLowerCase())).size !== data.caseComparisonCriteria.length ||
     data.claimEvidenceLinks.some(
       (link) => !data.evidence.some((evidence) => evidence.id === link.evidenceId) || !data.claims.some((claim) => claim.id === link.claimId),
     ) ||
@@ -470,7 +647,7 @@ export function migrateWorkspace(value: unknown): WorkspaceData {
       qualitativeStudies: [],
     };
   }
-  if (!isRecord(value) || (value.schemaVersion !== 1 && value.schemaVersion !== 2 && value.schemaVersion !== SCHEMA_VERSION)) {
+  if (!isRecord(value) || ![1, 2, 3, SCHEMA_VERSION].includes(value.schemaVersion as number)) {
     throw new Error(`지원하지 않는 데이터 스키마입니다. 현재 버전: ${SCHEMA_VERSION}`);
   }
   const analysisCollections = [
@@ -482,6 +659,16 @@ export function migrateWorkspace(value: unknown): WorkspaceData {
     "insights",
     "insightEvidenceLinks",
     "spatialOpportunities",
+    "caseStudies",
+    "caseStudyAssets",
+    "caseComparisonCriteria",
+    "argumentMaps",
+    "argumentMapNodes",
+    "argumentMapReferences",
+    "argumentMapEdges",
+    "logicReviews",
+    "counterarguments",
+    "claimRevisions",
   ];
   const migrated = {
     ...value,
@@ -499,7 +686,7 @@ export function validateBackup(value: unknown): BackupFile {
   if (
     !isRecord(value) ||
     value.format !== "research-workspace" ||
-    ![1, 2, SCHEMA_VERSION].includes(value.schemaVersion as number) ||
+    ![1, 2, 3, SCHEMA_VERSION].includes(value.schemaVersion as number) ||
     typeof value.exportedAt !== "string" ||
     !isRecord(value.data) ||
     value.data.schemaVersion !== value.schemaVersion
@@ -545,6 +732,20 @@ export function removeSource(data: WorkspaceData, sourceId: string): WorkspaceDa
       study.sourceId === sourceId ? { ...study, sourceId: null, updatedAt: now } : study,
     ),
     affinityCards: data.affinityCards.filter((card) => !removedEvidenceIds.has(card.evidenceId)),
+    argumentMapReferences: data.argumentMapReferences.filter(
+      (reference) => reference.sourceKind !== "evidence" || !removedEvidenceIds.has(reference.sourceId),
+    ),
+    counterarguments: data.counterarguments.map((item) => {
+      const opposingEvidenceIds = item.opposingEvidenceIds.filter((id) => !removedEvidenceIds.has(id));
+      return opposingEvidenceIds.length === item.opposingEvidenceIds.length ? item : { ...item, opposingEvidenceIds, updatedAt: now };
+    }),
+    caseStudies: data.caseStudies.map((item) => {
+      const sourceIds = item.sourceIds.filter((id) => id !== sourceId);
+      const evidenceIds = item.evidenceIds.filter((id) => !removedEvidenceIds.has(id));
+      return sourceIds.length === item.sourceIds.length && evidenceIds.length === item.evidenceIds.length
+        ? item
+        : { ...item, sourceIds, evidenceIds, updatedAt: now };
+    }),
     affinityGroups: data.affinityGroups.map((group) =>
       group.representativeEvidenceId && removedEvidenceIds.has(group.representativeEvidenceId)
         ? { ...group, representativeEvidenceId: null, updatedAt: now }
@@ -585,6 +786,55 @@ export function removeEvidence(data: WorkspaceData, evidenceId: string): Workspa
         : edge,
     ),
     insightEvidenceLinks: data.insightEvidenceLinks.filter((link) => link.evidenceId !== evidenceId),
+    caseStudies: data.caseStudies.map((item) =>
+      item.evidenceIds.includes(evidenceId)
+        ? { ...item, evidenceIds: item.evidenceIds.filter((id) => id !== evidenceId), updatedAt: now }
+        : item,
+    ),
+    argumentMapReferences: data.argumentMapReferences.filter(
+      (reference) => reference.sourceKind !== "evidence" || reference.sourceId !== evidenceId,
+    ),
+    counterarguments: data.counterarguments.map((item) =>
+      item.opposingEvidenceIds.includes(evidenceId)
+        ? { ...item, opposingEvidenceIds: item.opposingEvidenceIds.filter((id) => id !== evidenceId), updatedAt: now }
+        : item,
+    ),
+  };
+}
+
+export function removeCaseStudy(data: WorkspaceData, caseStudyId: string): WorkspaceData {
+  const now = new Date().toISOString();
+  return {
+    ...data,
+    caseStudies: data.caseStudies.filter((item) => item.id !== caseStudyId),
+    caseStudyAssets: data.caseStudyAssets.filter((asset) => asset.caseStudyId !== caseStudyId),
+    logicReviews: data.logicReviews.map((review) =>
+      review.stage === "case-study" && review.targetId === caseStudyId
+        ? { ...review, targetId: null, updatedAt: now }
+        : review,
+    ),
+    counterarguments: data.counterarguments.map((item) =>
+      item.caseStudyIds.includes(caseStudyId)
+        ? { ...item, caseStudyIds: item.caseStudyIds.filter((id) => id !== caseStudyId), updatedAt: now }
+        : item,
+    ),
+  };
+}
+
+export function removeArgumentMap(data: WorkspaceData, mapId: string): WorkspaceData {
+  const now = new Date().toISOString();
+  const nodeIds = new Set(data.argumentMapNodes.filter((node) => node.mapId === mapId).map((node) => node.id));
+  return {
+    ...data,
+    argumentMaps: data.argumentMaps.filter((map) => map.id !== mapId),
+    argumentMapNodes: data.argumentMapNodes.filter((node) => node.mapId !== mapId),
+    argumentMapReferences: data.argumentMapReferences.filter((reference) => reference.mapId !== mapId),
+    argumentMapEdges: data.argumentMapEdges.filter((edge) => edge.mapId !== mapId && !nodeIds.has(edge.sourceNodeId) && !nodeIds.has(edge.targetNodeId)),
+    logicReviews: data.logicReviews.map((review) =>
+      review.stage === "argument-map" && review.targetId === mapId
+        ? { ...review, targetId: null, updatedAt: now }
+        : review,
+    ),
   };
 }
 
