@@ -27,7 +27,7 @@ function asCellText(value: string | number | null | undefined): string {
 }
 
 function colorAt(index: number): string {
-  return ["#315d50", "#b27a35", "#617c96", "#9b6258", "#758647", "#7a6593"][index % 6];
+  return ["#2f3d5f", "#b27a35", "#617c96", "#9b6258", "#2543a8", "#7a6593"][index % 6];
 }
 
 function download(name: string, content: Blob) {
@@ -307,7 +307,7 @@ export default function QuantitativePage({
     exportSvg.setAttribute("width", "1200");
     exportSvg.setAttribute("height", "720");
     const exportStyles = document.createElementNS("http://www.w3.org/2000/svg", "style");
-    exportStyles.textContent = ".chart-title{fill:#34463e;font:600 14px 'Segoe UI','Malgun Gothic',sans-serif}.chart-axis{fill:#68766e;font:10px 'Segoe UI','Malgun Gothic',sans-serif}.chart-tick,.chart-legend{fill:#728078;font:8px 'Segoe UI','Malgun Gothic',sans-serif}";
+    exportStyles.textContent = ".chart-title{fill:#283552;font:600 14px 'Segoe UI','Malgun Gothic',sans-serif}.chart-axis{fill:#5b6583;font:10px 'Segoe UI','Malgun Gothic',sans-serif}.chart-tick,.chart-legend{fill:#636e8f;font:8px 'Segoe UI','Malgun Gothic',sans-serif}";
     exportSvg.prepend(exportStyles);
     const source = new XMLSerializer().serializeToString(exportSvg);
     const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
@@ -387,12 +387,12 @@ export default function QuantitativePage({
     <>
       <div className="page-heading">
         <div className="heading-index">05</div>
-        <div className="heading-main"><div className="eyebrow">QUANTITATIVE ANALYSIS / 정량 분석</div><h1>데이터에서 패턴을 확인합니다</h1><p>원본과 가공 데이터를 구분하고, 결측값을 유지한 채 통계와 비교 그래프를 확인합니다.</p></div>
+        <div className="heading-main"><div className="eyebrow">정량 분석</div><h1>데이터에서 패턴을 확인합니다</h1><p>원본과 가공 데이터를 구분하고, 결측값을 유지한 채 통계와 비교 그래프를 확인합니다.</p></div>
         <div className="heading-count"><strong>{String(data.quantitativeDatasets.length).padStart(2, "0")}</strong><span>DATASETS</span></div>
       </div>
       {!isExample && (
         <section className="analysis-panel">
-          <div className="section-head"><div><span className="eyebrow">DATASET SETUP</span><h2>데이터 불러오기 또는 직접 입력</h2></div></div>
+          <div className="section-head"><div><h2>데이터 불러오기 또는 직접 입력</h2></div></div>
           <div className="analysis-form-grid">
             <label className="field"><span>데이터셋 이름</span><input value={datasetName} onChange={(event) => setDatasetName(event.target.value)} placeholder="예: 지역별 생활 만족도" /></label>
             <label className="field"><span>원본 출처 연결</span><select value={datasetSource} onChange={(event) => setDatasetSource(event.target.value)}><option value="">출처 미연결</option>{data.sources.map((source) => <option key={source.id} value={source.id}>{source.title}</option>)}</select></label>
@@ -467,7 +467,7 @@ export default function QuantitativePage({
               </section>
 
               <section className="analysis-panel">
-                <div className="section-head"><div><span className="eyebrow">DESCRIPTIVE ANALYSIS</span><h2>계산과 비교</h2></div></div>
+                <div className="section-head"><div><h2>계산과 비교</h2></div></div>
                 <div className="analysis-form-grid analysis-options">
                   <label className="field"><span>변수 A / 분류 기준</span><select value={firstVariable?.id ?? ""} onChange={(event) => setFirstVariableId(event.target.value)}>{activeDataset.variables.map((variable) => <option key={variable.id} value={variable.id}>{variable.name}</option>)}</select></label>
                   <label className="field"><span>변수 B / 비교 변수</span><select value={secondVariable?.id ?? ""} onChange={(event) => setSecondVariableId(event.target.value)}><option value="">선택 안 함</option>{activeDataset.variables.filter((variable) => variable.id !== firstVariable?.id).map((variable) => <option key={variable.id} value={variable.id}>{variable.name}</option>)}</select></label>
@@ -494,8 +494,8 @@ export default function QuantitativePage({
                     <svg ref={chartRef} className="analysis-chart" viewBox={`0 0 ${plotWidth} ${plotHeight}`} role="img" aria-label={chartTitle}>
                       <rect width={plotWidth} height={plotHeight} fill="#fff" />
                       <text x={plotWidth / 2} y="24" textAnchor="middle" className="chart-title">{chartTitle}</text>
-                      <line x1={pad.left} y1={pad.top} x2={pad.left} y2={plotHeight - pad.bottom} stroke="#b8c1ba" />
-                      <line x1={pad.left} y1={plotHeight - pad.bottom} x2={plotWidth - pad.right} y2={plotHeight - pad.bottom} stroke="#b8c1ba" />
+                      <line x1={pad.left} y1={pad.top} x2={pad.left} y2={plotHeight - pad.bottom} stroke="#b1b7c8" />
+                      <line x1={pad.left} y1={plotHeight - pad.bottom} x2={plotWidth - pad.right} y2={plotHeight - pad.bottom} stroke="#b1b7c8" />
                       <text x={plotWidth / 2} y={plotHeight - 12} textAnchor="middle" className="chart-axis">{xLabel}{firstVariable ? ` · ${firstVariable.name}` : ""}</text>
                       <text transform={`translate(15 ${plotHeight / 2}) rotate(-90)`} textAnchor="middle" className="chart-axis">{yLabel}{legend ? ` · ${legend}` : ""}</text>
                       {chartType === "scatter" && scatterPairs.map((point) => {

@@ -103,18 +103,18 @@ export default function CounterargumentPage({
   }
 
   return <>
-    <div className="page-heading"><div className="heading-index">14</div><div className="heading-main"><div className="eyebrow">COUNTERARGUMENT / 반론 검토</div><h1>대안 설명을 검토하고 주장의 변화를 보존합니다</h1><p>기록은 숨기거나 덮어쓰지 않습니다. 새 개정 항목을 추가해 유지·수정·보류·철회 결정을 이력으로 남깁니다.</p></div><div className="heading-count"><strong>{String(data.counterarguments.length).padStart(2, "0")}</strong><span>REVIEWS</span></div></div>
+    <div className="page-heading"><div className="heading-index">14</div><div className="heading-main"><div className="eyebrow">반론 검토</div><h1>대안 설명을 검토하고 주장의 변화를 보존합니다</h1><p>기록은 숨기거나 덮어쓰지 않습니다. 새 개정 항목을 추가해 유지·수정·보류·철회 결정을 이력으로 남깁니다.</p></div><div className="heading-count"><strong>{String(data.counterarguments.length).padStart(2, "0")}</strong><span>REVIEWS</span></div></div>
     {!isExample && <div className="toolbar"><div className="toolbar-note"><span className="tiny-square" />반론과 과거 주장은 이력에 보존됩니다.</div><button type="button" className="button primary" onClick={create}>＋ 반론 기록</button></div>}
     <div className="counterargument-layout">
       <section className="analysis-panel">
-        <div className="section-head"><div><span className="eyebrow">COUNTERARGUMENT RECORDS</span><h2>검토 목록</h2></div><span className="count-chip">{data.counterarguments.length}</span></div>
+        <div className="section-head"><div><h2>검토 목록</h2></div><span className="count-chip">{data.counterarguments.length}</span></div>
         {data.counterarguments.length ? <div className="counterargument-list">{data.counterarguments.map((item) => <button type="button" key={item.id} className={`counterargument-item ${selected?.id === item.id ? "selected" : ""}`} onClick={() => { setSelectedId(item.id); setDraft(null); }}>
           <strong>{item.targetClaim || item.designProposal || "대상 주장 미입력"}</strong><span>{REVIEW_LABELS[item.reviewStatus]} · 영향 {IMPACT_LABELS[item.impact]}</span><small>{data.claimRevisions.filter((revision) => revision.counterargumentId === item.id).length}개 주장 개정 기록</small>
         </button>)}</div> : <p className="small-empty">아직 반론 기록이 없습니다.</p>}
       </section>
       {editing && <section className="analysis-panel">
         <form onSubmit={save}>
-          <div className="section-head"><div><span className="eyebrow">COUNTERARGUMENT DETAIL</span><h2>반론·대안 설명</h2></div></div>
+          <div className="section-head"><div><h2>반론·대안 설명</h2></div></div>
           <div className="analysis-form-grid">
             <label className="field"><span>연결된 기존 주장 (선택)</span><select value={editing.claimId ?? ""} onChange={(event) => {
               const claimId = event.target.value || null;
@@ -136,7 +136,7 @@ export default function CounterargumentPage({
           {!isExample && <div className="form-actions"><button type="submit" className="button primary">반론 기록 저장</button></div>}
         </form>
         {selected && <div className="claim-history">
-          <div className="section-head"><div><span className="eyebrow">APPEND-ONLY CLAIM HISTORY</span><h2>주장 개정 이력</h2></div><span className="count-chip">{history.length}</span></div>
+          <div className="section-head"><div><h2>주장 개정 이력</h2></div><span className="count-chip">{history.length}</span></div>
           {!isExample && <form className="claim-revision-form" onSubmit={addRevision}>
             <label className="field"><span>개정 주장 내용</span><textarea rows={2} required value={revisionText} onChange={(event) => setRevisionText(event.target.value)} /></label>
             <label className="field"><span>결정</span><select value={revisionDisposition} onChange={(event) => setRevisionDisposition(event.target.value as ClaimRevision["disposition"])}>{Object.entries(DISPOSITION_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>

@@ -254,7 +254,7 @@ export default function CaseStudyPage({
   return <>
     <div className="page-heading">
       <div className="heading-index">11</div>
-      <div className="heading-main"><div className="eyebrow">CASE STUDY / 사례 분석</div><h1>사례의 조건과 효과를 비교합니다</h1><p>보고된 효과와 검증된 효과를 분리하고, 시스템은 최적 사례를 추천하지 않습니다.</p></div>
+      <div className="heading-main"><div className="eyebrow">사례 분석</div><h1>사례의 조건과 효과를 비교합니다</h1><p>보고된 효과와 검증된 효과를 분리하고, 시스템은 최적 사례를 추천하지 않습니다.</p></div>
       <div className="heading-count"><strong>{String(data.caseStudies.length).padStart(2, "0")}</strong><span>CASES</span></div>
     </div>
     {!isExample && <div className="toolbar">
@@ -262,7 +262,7 @@ export default function CaseStudyPage({
       <div className="toolbar-actions"><label className="field"><span>효과 상태</span><select value={effectFilter} onChange={(event) => setEffectFilter(event.target.value)}><option value="all">전체</option>{Object.entries(EFFECT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><label className="field"><span>정렬</span><select value={sortBy} onChange={(event) => setSortBy(event.target.value as typeof sortBy)}><option value="updated">최근 수정</option><option value="title">이름</option><option value="year">연도</option></select></label><button type="button" className="button primary" onClick={beginCreate}>＋ 사례 등록</button></div>
     </div>}
     {!isExample && <section className="analysis-panel case-criteria">
-      <div className="section-head"><div><span className="eyebrow">COMPARISON FRAMEWORK</span><h2>사용자 정의 비교 기준</h2></div><button className="button small-button" type="button" onClick={addCriterion}>＋ 기준 추가</button></div>
+      <div className="section-head"><div><h2>사용자 정의 비교 기준</h2></div><button className="button small-button" type="button" onClick={addCriterion}>＋ 기준 추가</button></div>
       {!data.caseComparisonCriteria.length && <p className="muted">기준과 가중치는 연구자가 정의합니다. 빈 점수는 미입력으로 유지됩니다.</p>}
       {data.caseComparisonCriteria.map((criterion) => <div className="case-criterion-row" key={criterion.id}>
         <input aria-label="비교 기준 이름" value={criterion.name} onChange={(event) => updateCriterion(criterion.id, { name: event.target.value })} />
@@ -281,7 +281,7 @@ export default function CaseStudyPage({
     </section>}
 
     {editing && !isExample && <form className="analysis-panel" onSubmit={saveCase}>
-      <div className="section-head"><div><span className="eyebrow">CASE RECORD</span><h2>{selected ? "사례 수정" : "사례 등록"}</h2></div><button type="button" className="text-button" onClick={() => setEditing(false)}>취소</button></div>
+      <div className="section-head"><div><h2>{selected ? "사례 수정" : "사례 등록"}</h2></div><button type="button" className="text-button" onClick={() => setEditing(false)}>취소</button></div>
       <div className="analysis-form-grid case-form-grid">
         <label className="field"><span>사례명</span><input required value={draft.title} onChange={(event) => setDraftField("title", event.target.value)} /></label>
         <label className="field"><span>도시·장소</span><input value={draft.location} onChange={(event) => setDraftField("location", event.target.value)} /></label>
@@ -314,7 +314,7 @@ export default function CaseStudyPage({
     </form>}
 
     <section className="analysis-panel">
-      <div className="section-head"><div><span className="eyebrow">CASE LIBRARY</span><h2>사례 목록 · 비교할 사례 선택</h2></div><span className="count-chip">{visibleCases.length}</span></div>
+      <div className="section-head"><div><h2>사례 목록 · 비교할 사례 선택</h2></div><span className="count-chip">{visibleCases.length}</span></div>
       {visibleCases.length ? <div className="case-list">{visibleCases.map((item) => {
         const evaluation = comparisonCompletion(item);
         return <article key={item.id} className={`case-list-item ${item.id === selectedId ? "selected" : ""}`}>
@@ -329,7 +329,7 @@ export default function CaseStudyPage({
     </section>
 
     {selected && !editing && <section className="analysis-panel">
-      <div className="section-head"><div><span className="eyebrow">CASE DETAIL</span><h2>{selected.title}</h2></div>{!isExample && <div><button type="button" className="text-button" onClick={() => beginEdit(selected)}>수정</button><button type="button" className="text-button danger-text" onClick={() => deleteCase(selected)}>삭제</button></div>}</div>
+      <div className="section-head"><div><h2>{selected.title}</h2></div>{!isExample && <div><button type="button" className="text-button" onClick={() => beginEdit(selected)}>수정</button><button type="button" className="text-button danger-text" onClick={() => deleteCase(selected)}>삭제</button></div>}</div>
       <dl className="case-detail-grid">{[
         ["위치·연도", [selected.location, selected.country, selected.year].filter(Boolean).join(" · ")],
         ["설계자·유형", [selected.designer, selected.projectType].filter(Boolean).join(" · ")],
@@ -351,7 +351,7 @@ export default function CaseStudyPage({
         return source ? <button type="button" className="button small-button" key={source.id} onClick={() => navigateToSource(source.id)}>출처: {source.title} ↗</button> : null;
       })}</div>
       <div className="case-assets">
-        <div className="section-head"><div><span className="eyebrow">LOCAL VISUAL REFERENCES</span><h2>이미지 · 도면</h2></div><span className="muted">{formatBytes(data.caseStudyAssets.filter((asset) => asset.caseStudyId === selected.id).reduce((sum, asset) => sum + asset.sizeBytes, 0))}</span></div>
+        <div className="section-head"><div><h2>이미지 · 도면</h2></div><span className="muted">{formatBytes(data.caseStudyAssets.filter((asset) => asset.caseStudyId === selected.id).reduce((sum, asset) => sum + asset.sizeBytes, 0))}</span></div>
         {!isExample && <div className="case-asset-tools"><label className="field"><span>자료 구분</span><select value={assetKind} onChange={(event) => setAssetKind(event.target.value as CaseStudyAsset["kind"])}><option value="image">사진·이미지</option><option value="drawing">도면</option></select></label><button type="button" className="button small-button" onClick={() => fileRef.current?.click()}>로컬 파일 가져오기</button><input ref={fileRef} className="visually-hidden" type="file" accept="image/*" multiple onChange={(event) => void importAssets(event.target.files).catch((error: unknown) => setAssetError(error instanceof Error ? error.message : "이미지를 가져오지 못했습니다."))} /></div>}
         <p className="storage-limit-note">이미지와 도면은 데이터 URL로 IndexedDB와 JSON 전체 백업에 포함됩니다. 브라우저·기기별 저장 한도는 다르며 고정 최대 크기를 보장하지 않습니다. 가능하면 큰 이미지를 줄이고 정기적으로 백업하세요.{storageEstimate?.quota ? ` 브라우저 저장소 사용량: ${formatBytes(storageEstimate.usage ?? 0)} / ${formatBytes(storageEstimate.quota)}.` : " 이 브라우저는 저장소 용량 조회를 지원하지 않거나 용량을 보고하지 않습니다."}</p>
         {assetError && <p className="analysis-error" role="alert">{assetError}</p>}
@@ -364,7 +364,7 @@ export default function CaseStudyPage({
     </section>}
 
     <section className="analysis-panel">
-      <div className="section-head"><div><span className="eyebrow">CASE COMPARISON</span><h2>사례 비교표</h2><p className="table-caption">가중치는 연구자가 기준으로 설정하며, 결측은 미입력으로 유지합니다. 자동 종합 추천·최적 사례 판정은 제공하지 않습니다.</p></div><button type="button" className="button small-button" disabled={!compareCases.length} onClick={exportComparison}>비교 CSV 내보내기</button></div>
+      <div className="section-head"><div><h2>사례 비교표</h2><p className="table-caption">가중치는 연구자가 기준으로 설정하며, 결측은 미입력으로 유지합니다. 자동 종합 추천·최적 사례 판정은 제공하지 않습니다.</p></div><button type="button" className="button small-button" disabled={!compareCases.length} onClick={exportComparison}>비교 CSV 내보내기</button></div>
       {compareCases.length ? <>
         <div className="case-adjacent-review">{compareCases.map((item) => <div key={item.id}><strong>{item.title}</strong><div>{data.caseStudyAssets.filter((asset) => asset.caseStudyId === item.id).map((asset) => <figure key={asset.id}><img src={asset.dataUrl} alt={`${item.title}: ${asset.fileName}`} loading="lazy" /><figcaption>{asset.kind === "drawing" ? "도면" : "이미지"} · {asset.fileName}</figcaption></figure>)}</div></div>)}</div>
         <div className="table-wrap matrix-wrap"><table className="data-table case-comparison-table"><thead><tr><th className="sticky-first">비교 항목</th>{compareCases.map((item) => <th key={item.id}>{item.title}<small>{item.location || "위치 미입력"}</small></th>)}</tr></thead><tbody>

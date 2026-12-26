@@ -66,30 +66,30 @@ function CanvasToolbar({
     const inlineStyle = document.createElementNS("http://www.w3.org/2000/svg", "style");
     inlineStyle.textContent = `
       text { font-family: Segoe UI, Malgun Gothic, sans-serif; }
-      .affinity-group > rect { fill:#eef2ec; stroke:#bdc9bc; stroke-width:1.5; stroke-dasharray:5 4; }
-      .board-group-title { fill:#355b49; font-size:15px; font-weight:600; }
-      .board-group-parent,.board-group-insight { fill:#78867c; font-size:10px; }
-      .affinity-card rect { fill:#fffefa; stroke:#d8d7ca; stroke-width:1.5; }
+      .affinity-group > rect { fill:#e8ebf6; stroke:#b8bdcd; stroke-width:1.5; stroke-dasharray:5 4; }
+      .board-group-title { fill:#303e60; font-size:15px; font-weight:600; }
+      .board-group-parent,.board-group-insight { fill:#687496; font-size:10px; }
+      .affinity-card rect { fill:#fffefa; stroke:#bfc7e3; stroke-width:1.5; }
       .affinity-card.contradiction rect { fill:#fff7f4; stroke:#c7877f; }
       .affinity-card.exception rect { fill:#fffbef; stroke:#c4a261; }
-      .affinity-card-status { fill:#72847a; font-size:9px; font-weight:600; }
-      .affinity-card-copy { fill:#4c5951; font-size:10px; }
-      .affinity-card-source { fill:#8b938d; font-size:8px; }
-      .cause-node rect,.argument-node rect { fill:#fbfcf8; stroke:#9eafa0; stroke-width:1.5; }
-      .cause-node.documented rect { fill:#edf4ee; stroke:#72967b; }
+      .affinity-card-status { fill:#657091; font-size:9px; font-weight:600; }
+      .affinity-card-copy { fill:#36476f; font-size:10px; }
+      .affinity-card-source { fill:#7b85a3; font-size:8px; }
+      .cause-node rect,.argument-node rect { fill:#f6f8fe; stroke:#979fb6; stroke-width:1.5; }
+      .cause-node.documented rect { fill:#e9ecf8; stroke:#556bb3; }
       .cause-node.interpretation rect { fill:#f0f1f5; stroke:#8290aa; }
       .cause-node.hypothesis rect { fill:#fbf4e7; stroke:#b89a62; stroke-dasharray:5 3; }
-      .cause-node-kind,.cause-node-copy,.argument-node-kind { fill:#718078; font-size:9px; }
-      .cause-node-title,.argument-node-title { fill:#374b3e; font-size:12px; font-weight:600; }
-      .cause-edge path,.argument-edge path,.insight-graph-edge path { fill:none; stroke:#839187; stroke-width:2; }
-      .cause-edge rect { fill:#fbfbf8; stroke:#d6ddd5; }
-      .cause-edge text { fill:#617168; font-size:9px; }
-      .argument-edge text { fill:#617168; font-size:10px; }
-      .insight-graph-node rect { fill:#fbfcf8; stroke:#aab9ab; stroke-width:1.5; }
-      .insight-graph-node.center rect { fill:#e9f0e9; stroke:#75917b; stroke-width:2; }
-      .insight-graph-label { fill:#465a4d; font-size:11px; font-weight:600; }
-      .insight-graph-copy { fill:#748078; font-size:9px; }
-      .board-label,.board-empty-label { fill:#78867c; font-size:13px; }
+      .cause-node-kind,.cause-node-copy,.argument-node-kind { fill:#636e8e; font-size:9px; }
+      .cause-node-title,.argument-node-title { fill:#2b3857; font-size:12px; font-weight:600; }
+      .cause-edge path,.argument-edge path,.insight-graph-edge path { fill:none; stroke:#757f9f; stroke-width:2; }
+      .cause-edge rect { fill:#f6f8fd; stroke:#d1d5e1; }
+      .cause-edge text { fill:#56607c; font-size:9px; }
+      .argument-edge text { fill:#56607c; font-size:10px; }
+      .insight-graph-node rect { fill:#f6f8fe; stroke:#a4abbf; stroke-width:1.5; }
+      .insight-graph-node.center rect { fill:#e4e8f5; stroke:#6d7899; stroke-width:2; }
+      .insight-graph-label { fill:#35456b; font-size:11px; font-weight:600; }
+      .insight-graph-copy { fill:#646f90; font-size:9px; }
+      .board-label,.board-empty-label { fill:#687496; font-size:13px; }
     `;
     clone.insertBefore(inlineStyle, clone.firstChild);
     const background = document.createElementNS("http://www.w3.org/2000/svg", "rect");
@@ -97,7 +97,7 @@ function CanvasToolbar({
     background.setAttribute("y", box ? String(box.y - padding) : "0");
     background.setAttribute("width", String(width));
     background.setAttribute("height", String(height));
-    background.setAttribute("fill", "#fbfbf8");
+    background.setAttribute("fill", "#f6f8fd");
     clone.insertBefore(background, clone.firstChild);
     const markup = new XMLSerializer().serializeToString(clone);
     const name = `research-${Date.now()}.${format}`;
@@ -236,8 +236,8 @@ export function BoardChrome({
         onPointerUp={(event) => { endPan(); onPointerUp(event); }}
         onPointerCancel={(event) => { endPan(); onPointerUp(event); }}
         onWheel={onWheel}>
-        <defs><marker id="cause-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#72847a" /></marker></defs>
-        <rect width="1200" height="760" fill="#f7f8f4" pointerEvents="none" />
+        <defs><marker id="cause-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#657091" /></marker></defs>
+        <rect width="1200" height="760" fill="#f1f4fb" pointerEvents="none" />
         <g className="board-transform" transform={`translate(${translation.x} ${translation.y}) scale(${scale})`}>{children}</g>
       </svg>
     </div>
