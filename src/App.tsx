@@ -19,6 +19,7 @@ import FinalResearchPage from "./FinalResearchPage";
 import QuantitativePage from "./QuantitativePage";
 import QualitativePage from "./QualitativePage";
 import AiAssistant from "./AiAssistant";
+import { getApiKey, scoreCandidate } from "./ai";
 import { loadWorkspace, saveWorkspace } from "./storage";
 import HomePage, { GlobalSearch, GlossaryList, StepNav, TaskGuide } from "./HomePage";
 import { MODULE_INFO, STAGES, moduleCount, stageOf, stageProgress, type Module, type WorkModule } from "./navigation";
@@ -621,9 +622,40 @@ function IssuePage({
   isExample: boolean;
 }) {
   const editing = data.candidates.find((candidate) => candidate.id === editingId);
+  const [scoringId, setScoringId] = useState("");
+  const [scoreError, setScoreError] = useState("");
   function save(candidate: ProblemCandidate) {
     updateData((current) => ({ ...current, candidates: upsert(current.candidates, candidate) }));
     finishEditor(candidate.id);
+  }
+  async function aiScore(candidate: ProblemCandidate) {
+    setScoreError("");
+    if (!getApiKey()) {
+      setScoreError("AI 점수를 쓰려면 먼저 위쪽 ✨ AI 도우미 → 설정에서 키를 넣어 주세요.");
+      return;
+    }
+    setScoringId(candidate.id);
+    try {
+      const result = await scoreCandidate(candidate, data.criteria);
+      updateData((current) => ({
+        ...current,
+        candidates: current.candidates.map((item) => {
+          if (item.id !== candidate.id) return item;
+          const scores = { ...item.scores };
+          const rationales = { ...item.rationales };
+          for (const [criterionId, value] of Object.entries(result)) {
+            scores[criterionId] = value.score;
+            if (value.reason) rationales[criterionId] = `[AI] ${value.reason}`;
+          }
+          return { ...item, scores, rationales, updatedAt: new Date().toISOString() };
+        }),
+      }));
+      setSelectedId(candidate.id);
+    } catch (error) {
+      setScoreError(error instanceof Error ? error.message : "AI 점수 매기기에 실패했어요.");
+    } finally {
+      setScoringId("");
+    }
   }
   return (
     <>
@@ -681,6 +713,7 @@ function IssuePage({
                     <small>{result.total ? `${result.completed}/${result.total} · ${result.completion}%` : "가중 기준 없음"}</small>
                   </td>
                   {!isExample && <td className="row-actions">
+                    <button className="text-button ai-score-button" disabled={!!scoringId || !data.criteria.length} onClick={(event) => { event.stopPropagation(); void aiScore(candidate); }}>{scoringId === candidate.id ? "매기는 중…" : "✨ AI 점수"}</button>
                     <button className="text-button" onClick={(event) => { event.stopPropagation(); openEditor(candidate.id); }}>수정</button>
                     <button className="text-button danger-text" onClick={(event) => {
                       event.stopPropagation();
@@ -696,6 +729,7 @@ function IssuePage({
             })}
           </tbody>
         </table>
+        {scoreError && <p className="ai-error inline-ai-error" role="alert">{scoreError}</p>}
         {!data.candidates.length && <EmptyState title="아직 등록된 문제 후보가 없습니다." description="사회문제를 등록하고 평가 기준별 근거를 기록해 보세요." />}
       </div>
       {data.candidates.length > 0 && <p className="table-caption">점수 범위 1–5 · 양의 가중치를 가진 기준이 모두 입력되어야 가중 점수를 계산합니다. 각 점수에 마우스를 올리면 평가 근거를 확인할 수 있습니다.</p>}
