@@ -342,3 +342,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .ai-links { margin: 10px 0 0; padding-left: 18px; font-size: 13px; }
 .ai-links a { color: var(--color-primary-strong, #3e5fcf); }
 @media print { .ai-panel, .button.ai-open { display: none !important; } }
+.text-button.ai-score-button { color: var(--color-primary-strong, #3e5fcf); font-weight: 700; white-space: nowrap; }
+.text-button.ai-score-button:disabled { opacity: 0.5; }
+.inline-ai-error { margin: 12px; }

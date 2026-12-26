@@ -218,3 +218,55 @@ export function askPrompt(question: string, context: string): string {
     "쉬운 한국어로 짧게 답해 줘. 할 일 위주로, 5줄 이내. 확실하지 않은 사실은 확실하지 않다고 말해.",
   ].join("\n");
 }
+
+export interface CriterionScore {
+  score: number;
+  reason: string;
+}
+
+// 문제 후보를 기준별로 1~5점 평가한다. 결과는 기준 id → 점수·이유.
+export async function scoreCandidate(
+  candidate: { title: string; background: string; causes: string; affectedUsers: string; existingSolutions: string; limitations: string; spatialPotential: string; feasibility: string },
+  criteria: { id: string; name: string }[],
+): Promise<Record<string, CriterionScore>> {
+  const info = [
+    `문제: ${candidate.title}`,
+    candidate.affectedUsers && `영향받는 사람: ${candidate.affectedUsers}`,
+    candidate.background && `사회적 배경: ${candidate.background}`,
+    candidate.causes && `원인: ${candidate.causes}`,
+    candidate.existingSolutions && `기존 해결책: ${candidate.existingSolutions}`,
+    candidate.limitations && `한계: ${candidate.limitations}`,
+    candidate.spatialPotential && `공간 개입 가능성 메모: ${candidate.spatialPotential}`,
+    candidate.feasibility && `실현 가능성 메모: ${candidate.feasibility}`,
+  ].filter(Boolean).join("\n");
+  const prompt = [
+    "너는 실내디자인 졸업작품 주제를 평가하는 지도교수야.",
+    "아래 사회문제를 각 기준마다 1~5점으로 평가해. 5점이 가장 좋음.",
+    "실내디자인(공간)으로 다루는 졸업작품이라는 점을 고려해.",
+    info,
+    `기준: ${criteria.map((criterion, index) => `${index + 1}. ${criterion.name}`).join(", ")}`,
+    "이유는 쉬운 한국어로 한 문장. 아래 JSON 배열만 출력해. 기준 순서대로.",
+    '[{"criterion":"기준 이름","score":3,"reason":"이유"}]',
+  ].join("\n");
+  const reply = await ask(prompt, false);
+  const match = reply.text.match(/\[[\s\S]*\]/);
+  if (!match) throw new AiError("AI가 점수를 정리하지 못했어요. 다시 눌러 주세요.");
+  let raw: unknown;
+  try {
+    raw = JSON.parse(match[0]);
+  } catch {
+    throw new AiError("AI가 점수를 정리하지 못했어요. 다시 눌러 주세요.");
+  }
+  if (!Array.isArray(raw)) throw new AiError("AI가 점수를 정리하지 못했어요. 다시 눌러 주세요.");
+  const result: Record<string, CriterionScore> = {};
+  criteria.forEach((criterion, index) => {
+    const items = raw as Record<string, unknown>[];
+    const item = items.find((entry) => entry && entry.criterion === criterion.name) ?? items[index];
+    const score = Math.round(Number(item?.score));
+    if (score >= 1 && score <= 5) {
+      result[criterion.id] = { score, reason: typeof item?.reason === "string" ? item.reason.trim() : "" };
+    }
+  });
+  if (!Object.keys(result).length) throw new AiError("AI가 점수를 정리하지 못했어요. 다시 눌러 주세요.");
+  return result;
+}
