@@ -19,6 +19,7 @@ import FinalResearchPage from "./FinalResearchPage";
 import QuantitativePage from "./QuantitativePage";
 import QualitativePage from "./QualitativePage";
 import AiAssistant from "./AiAssistant";
+import AiQuestions from "./AiQuestions";
 import { getApiKey, scoreCandidate } from "./ai";
 import { loadWorkspace, saveWorkspace } from "./storage";
 import HomePage, { GlobalSearch, GlossaryList, StepNav, TaskGuide } from "./HomePage";
@@ -828,6 +829,7 @@ function QuestionPage({
   isExample: boolean;
 }) {
   const [filter, setFilter] = useState<"all" | ResearchStatus>("all");
+  const [aiOpen, setAiOpen] = useState(false);
   const editing = data.questions.find((question) => question.id === editingId);
   function save(question: ResearchQuestion) {
     updateData((current) => ({ ...current, questions: upsert(current.questions, question) }));
@@ -843,8 +845,12 @@ function QuestionPage({
             <button className={filter === value ? "filter-tab active" : "filter-tab"} key={value} onClick={() => setFilter(value as "all" | ResearchStatus)}>{label}</button>
           ))}
         </div>
-        {!isExample && <button className="button primary" onClick={() => openEditor()}>＋ 조사 질문 등록</button>}
+        {!isExample && <div className="toolbar-actions">
+          <button className="button ai-open" onClick={() => setAiOpen(!aiOpen)}>✨ AI로 질문 뽑기</button>
+          <button className="button primary" onClick={() => openEditor()}>＋ 조사 질문 등록</button>
+        </div>}
       </div>
+      {aiOpen && !isExample && <AiQuestions data={data} onClose={() => setAiOpen(false)} onAdd={(questions) => updateData((current) => ({ ...current, questions: [...current.questions, ...questions] }))} />}
       {editorOpen && <QuestionEditor initial={editing} candidates={data.candidates} onSave={save} onCancel={() => finishEditor()} />}
       <div className="table-wrap">
         <table className="data-table question-table">

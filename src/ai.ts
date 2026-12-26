@@ -289,3 +289,87 @@ export async function scoreCandidate(
   if (!Object.keys(result).length) throw new AiError("AI가 점수를 정리하지 못했어요. 다시 눌러 주세요.");
   return result;
 }
+
+export interface DraftQuestion {
+  step: string;
+  title: string;
+  hypothesis: string;
+  verify: string;
+  requiredMaterials: string;
+  methods: string;
+  falsificationMaterials: string;
+  critique: string;
+}
+
+// 문제 후보 하나에서 단계별 조사 질문을 뽑는다. 아주 비판적으로.
+export async function generateQuestions(
+  candidate: { title: string; background: string; causes: string; affectedUsers: string; existingSolutions: string; limitations: string; spatialPotential: string; feasibility: string; rationales: Record<string, string> },
+  existingQuestions: string[],
+): Promise<DraftQuestion[]> {
+  const info = [
+    `문제: ${candidate.title}`,
+    candidate.affectedUsers && `영향받는 사람: ${candidate.affectedUsers}`,
+    candidate.background && `사회적 배경: ${candidate.background}`,
+    candidate.causes && `원인: ${candidate.causes}`,
+    candidate.existingSolutions && `기존 해결책: ${candidate.existingSolutions}`,
+    candidate.limitations && `한계: ${candidate.limitations}`,
+    candidate.spatialPotential && `공간 개입 가능성 메모: ${candidate.spatialPotential}`,
+    candidate.feasibility && `실현 가능성 메모: ${candidate.feasibility}`,
+    Object.values(candidate.rationales).filter(Boolean).length ? `평가 근거 메모: ${Object.values(candidate.rationales).filter(Boolean).join(" / ")}` : "",
+  ].filter(Boolean).join("\n");
+  const prompt = [
+    "너는 실내디자인 졸업작품 리서치를 심사하는 매우 비판적인 지도교수야. 듣기 좋은 말은 하지 마.",
+    "아래 사회문제를 조사하기 위한 질문을 단계 순서대로 하나씩 뽑아.",
+    "",
+    "[단계] 아래 5단계마다 질문 1개씩, 총 5개",
+    "1. 실태: 문제가 실제로 얼마나, 누구에게 일어나는가",
+    "2. 원인: 왜 생기는가, 그중 공간(환경) 탓인 부분은 무엇인가",
+    "3. 사용자: 당사자는 실제로 무엇을 원하고 어떻게 행동하는가",
+    "4. 공간: 지금 공간의 어떤 점이 문제를 키우거나 줄이는가",
+    "5. 기존 사례: 이미 있는 공간·정책은 왜 충분하지 않은가",
+    "",
+    "[비판 규칙]",
+    "- 질문은 한 문장, 자료로 답을 확인할 수 있게 구체적으로(대상·장소·범위). 막연한 질문 금지.",
+    "- 가설은 틀릴 수 있게 써. 결론을 미리 정해 둔 가설이면 critique에서 지적해.",
+    "- critique에는 이 질문의 약점, 생길 수 있는 편향, 학생이 놓치기 쉬운 점을 날카롭게 2가지 써.",
+    "- 반증 자료에는 가설이 틀렸다고 보여 줄 수 있는 자료를 써.",
+    "- 필요한 자료는 실제로 구할 수 있는 것(통계청, 서울시, 논문 검색 등 출처 종류)으로. 없는 자료를 지어내지 마.",
+    "- 조사 방법은 학생 혼자 졸업작품 기간에 할 수 있는 것으로(문헌, 통계, 인터뷰 몇 명, 현장 관찰 등).",
+    existingQuestions.length ? `- 이미 있는 질문과 겹치지 않게: ${existingQuestions.join(" / ")}` : "",
+    "",
+    "[학생이 적은 내용]",
+    info,
+    "",
+    "쉬운 한국어로 짧게. 아래 JSON 배열만 출력해.",
+    '[{"step":"실태","title":"","hypothesis":"","verify":"","requiredMaterials":"","methods":"","falsificationMaterials":"","critique":""}]',
+  ].filter((line) => line !== "").join("\n");
+  const reply = await ask(prompt, false, 0.3);
+  const match = reply.text.match(/\[[\s\S]*\]/);
+  const fail = () => new AiError("AI가 질문을 정리하지 못했어요. 다시 눌러 주세요.");
+  if (!match) throw fail();
+  let raw: unknown;
+  try {
+    raw = JSON.parse(match[0]);
+  } catch {
+    throw fail();
+  }
+  if (!Array.isArray(raw)) throw fail();
+  const list = raw
+    .filter((item): item is Record<string, unknown> => !!item && typeof item === "object")
+    .map((item) => {
+      const text = (key: string) => (typeof item[key] === "string" ? (item[key] as string).trim() : "");
+      return {
+        step: text("step"),
+        title: text("title"),
+        hypothesis: text("hypothesis"),
+        verify: text("verify"),
+        requiredMaterials: text("requiredMaterials"),
+        methods: text("methods"),
+        falsificationMaterials: text("falsificationMaterials"),
+        critique: text("critique"),
+      };
+    })
+    .filter((item) => item.title);
+  if (!list.length) throw fail();
+  return list;
+}
