@@ -19,6 +19,8 @@ import FinalResearchPage from "./FinalResearchPage";
 import QuantitativePage from "./QuantitativePage";
 import QualitativePage from "./QualitativePage";
 import { loadWorkspace, saveWorkspace } from "./storage";
+import HomePage, { GlobalSearch, GlossaryList, StepNav, TaskGuide } from "./HomePage";
+import { MODULE_INFO, STAGES, moduleCount, stageOf, stageProgress, type Module, type WorkModule } from "./navigation";
 import type {
   Claim,
   ClaimEvidenceLink,
@@ -35,26 +37,8 @@ import type {
   WorkspaceData,
 } from "./types";
 
-type Module = "issues" | "questions" | "sources" | "evidence" | "quantitative" | "qualitative" | "affinity" | "causes" | "insights" | "spatial" | "cases" | "arguments" | "logic" | "counterarguments" | "final-research";
 type Dataset = "project" | "example";
 
-const MODULES: { id: Module; label: string; english: string; number: string }[] = [
-  { id: "issues", label: "사회문제 탐색", english: "ISSUE DISCOVERY", number: "01" },
-  { id: "questions", label: "조사 질문", english: "RESEARCH QUESTION", number: "02" },
-  { id: "sources", label: "자료 라이브러리", english: "SOURCE LIBRARY", number: "03" },
-  { id: "evidence", label: "근거 · 주장", english: "EVIDENCE & CLAIM", number: "04" },
-  { id: "quantitative", label: "정량 분석", english: "QUANTITATIVE", number: "05" },
-  { id: "qualitative", label: "정성 분석", english: "QUALITATIVE", number: "06" },
-  { id: "affinity", label: "어피니티 맵", english: "AFFINITY MAPPING", number: "07" },
-  { id: "causes", label: "원인·구조 분석", english: "CAUSE ANALYSIS", number: "08" },
-  { id: "insights", label: "인사이트 맵", english: "INSIGHT MAPPING", number: "09" },
-  { id: "spatial", label: "공간 개입 검토", english: "SPATIAL OPPORTUNITY", number: "10" },
-  { id: "cases", label: "사례 연구", english: "CASE STUDY", number: "11" },
-  { id: "arguments", label: "논증 맵", english: "ARGUMENT MAP", number: "12" },
-  { id: "logic", label: "논리 검토", english: "LOGIC REVIEW", number: "13" },
-  { id: "counterarguments", label: "반론 · 주장 이력", english: "COUNTERARGUMENT", number: "14" },
-  { id: "final-research", label: "최종 정의 · 연구 보고서", english: "FINAL RESEARCH", number: "15" },
-];
 
 const SOURCE_TYPES: SourceType[] = ["논문", "기사", "통계", "보고서", "인터뷰", "설문", "현장 조사", "공간 사례"];
 const STATUS_LABELS: Record<ResearchStatus, string> = {
@@ -120,7 +104,7 @@ function Field({
 }) {
   return (
     <label className="field">
-      <span>{label}</span>
+      <span>{label}{required && <em className="required-mark">필수</em>}</span>
       <input
         type={type}
         value={value}
@@ -152,7 +136,7 @@ function Area({
 }) {
   return (
     <label className="field">
-      <span>{label}</span>
+      <span>{label}{required && <em className="required-mark">필수</em>}</span>
       <textarea value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} rows={rows} required={required} />
     </label>
   );
@@ -223,6 +207,15 @@ function CheckList({
   );
 }
 
+function MoreFields({ count, children }: { count: number; children: ReactNode }) {
+  return (
+    <details className="more-fields">
+      <summary>더 보기 <small>선택 항목 {count}개</small></summary>
+      <div className="form-grid">{children}</div>
+    </details>
+  );
+}
+
 function Status({ children, tone = "" }: { children: ReactNode; tone?: string }) {
   return <span className={`status ${tone}`}>{children}</span>;
 }
@@ -231,7 +224,7 @@ function App() {
   const [workspace, setWorkspace] = useState<WorkspaceData>(() => defaultWorkspace());
   const [examples, setExamples] = useState<WorkspaceData | null>(null);
   const [dataset, setDataset] = useState<Dataset>("project");
-  const [module, setModule] = useState<Module>("issues");
+  const [module, setModule] = useState<Module>("home");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [storageState, setStorageState] = useState<"saving" | "saved" | "error">("saved");
@@ -356,6 +349,22 @@ function App() {
     setModule(next);
     setSelectedId("");
     setEditorOpen(false);
+    window.scrollTo({ top: 0 });
+  }
+
+  function openRecord(next: WorkModule, id: string) {
+    setModule(next);
+    setSelectedId(["issues", "questions", "sources", "evidence", "qualitative"].includes(next) ? id : "");
+    setEditorOpen(false);
+    window.scrollTo({ top: 0 });
+  }
+
+  function startFirstEntry(next: WorkModule) {
+    setDataset("project");
+    setModule(next);
+    setSelectedId("");
+    if (next === "issues" || next === "questions" || next === "sources") openEditor();
+    else setEditorOpen(false);
   }
 
   function navigateToSource(sourceId: string) {
@@ -389,42 +398,56 @@ function App() {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">R<span>/</span>W</div>
+          <div className="brand-mark" aria-hidden="true">R</div>
           <div>
-            <strong>RESEARCH<br />WORKSPACE</strong>
-            <small>INTERIOR DESIGN · 2027</small>
+            <strong>리서치 워크스페이스</strong>
+            <small>실내디자인 졸업작품 2027</small>
           </div>
         </div>
-        <div className="sidebar-label">PROJECT</div>
-        <div className="project-card">
-          <span className="project-icon">01</span>
-          <div><strong>졸업작품 리서치</strong><small>실내디자인 · 2027</small></div>
-          <span className="project-dot" />
-        </div>
-        <div className="sidebar-label module-label">RESEARCH MODULES</div>
-        <nav className="module-nav" aria-label="리서치 모듈">
-          {MODULES.map((item) => (
-            <button className={module === item.id ? "nav-item active" : "nav-item"} key={item.id} onClick={() => chooseModule(item.id)}>
-              <span className="nav-number">{item.number}</span>
-              <span className="nav-copy"><strong>{item.label}</strong><small>{item.english}</small></span>
-              <span className="nav-arrow">↗</span>
-            </button>
-          ))}
+        <button className={module === "home" ? "nav-home active" : "nav-home"} onClick={() => chooseModule("home")} aria-current={module === "home" ? "page" : undefined}>
+          <span className="nav-home-icon" aria-hidden="true">⌂</span>
+          <span>홈</span>
+        </button>
+        <nav className="stage-nav" aria-label="리서치 단계">
+          {STAGES.map((stage, stageIndex) => {
+            const progress = stageProgress(stage, data);
+            return (
+              <div className="stage-group" key={stage.id}>
+                <div className="stage-title">
+                  <span className="stage-step">{stageIndex + 1}</span>
+                  <strong>{stage.label}</strong>
+                  <small>{progress.done}/{progress.total}</small>
+                </div>
+                {stage.modules.map((id) => {
+                  const count = moduleCount(id, data);
+                  return (
+                    <button className={module === id ? "nav-item active" : "nav-item"} key={id} onClick={() => chooseModule(id)} aria-current={module === id ? "page" : undefined}>
+                      <span className={count ? "nav-check done" : "nav-check"} aria-hidden="true">{count ? "✓" : ""}</span>
+                      <span className="nav-label">{MODULE_INFO[id].label}</span>
+                      {count > 0 && <span className="nav-count" aria-label={`${count}개 기록`}>{count}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
         </nav>
         <div className="sidebar-foot">
           <span className="sidebar-status-dot" />
-          <span>브라우저 로컬 저장</span>
-          <small>PRIVATE WORKSPACE</small>
+          <span>이 브라우저에 자동 저장돼요</span>
         </div>
       </aside>
 
       <main className="main-column">
         <header className="topbar">
-          <div className="breadcrumb"><span>졸업작품 리서치</span><b>/</b><strong>{MODULES.find((item) => item.id === module)?.label}</strong></div>
+          <div className="breadcrumb">
+            {module === "home" ? <strong>홈</strong> : <><span>{stageOf(module).label}</span><b aria-hidden="true">›</b><strong>{MODULE_INFO[module].label}</strong></>}
+          </div>
+          <GlobalSearch data={data} onOpen={openRecord} />
           <div className="top-actions">
             <div className="save-indicator" role="status">
               <span className={`save-dot ${storageState}`} />
-              {storageState === "saving" ? "저장 중" : storageState === "error" ? "저장 오류" : "자동 저장됨"}
+              {storageState === "saving" ? "저장 중…" : storageState === "error" ? "⚠ 저장 실패" : "✓ 저장됨"}
             </div>
             <button className="button quiet" onClick={downloadBackup}>JSON 내보내기</button>
             <button className="button quiet" onClick={() => fileInput.current?.click()}>백업 복원</button>
@@ -451,8 +474,19 @@ function App() {
         </header>
         {isExample && <div className="example-banner"><strong>예시 데이터</strong><span>실제 조사·출처·검증 결과가 아닙니다. 프로젝트 데이터와 분리되어 저장되지 않습니다.</span></div>}
         {storageState === "error" && <div className="storage-alert" role="alert">자동 저장 실패: {storageError} — JSON 백업으로 데이터를 보존해 주세요.</div>}
-        <div className="content-grid">
+        <div className={(["issues", "questions", "sources", "evidence"] as Module[]).includes(module) ? "content-grid" : "content-grid full-grid"}>
           <section className="workspace-content">
+            {module === "home" && (
+              <HomePage
+                data={data}
+                isExample={isExample}
+                onOpenModule={chooseModule}
+                onOpenRecord={openRecord}
+                onStart={startFirstEntry}
+                onLoadExamples={loadExamples}
+              />
+            )}
+            {module !== "home" && <TaskGuide module={module} data={data} isExample={isExample} onStart={() => startFirstEntry(module)} />}
             {module === "issues" && (
               <IssuePage
                 data={data}
@@ -530,10 +564,13 @@ function App() {
             {module === "logic" && <LogicReviewPage data={data} updateData={updateData} isExample={isExample} />}
             {module === "counterarguments" && <CounterargumentPage data={data} updateData={updateData} isExample={isExample} />}
             {module === "final-research" && <FinalResearchPage data={data} updateData={updateData} isExample={isExample} />}
+            {module !== "home" && <StepNav module={module} onGo={chooseModule} />}
           </section>
-          <aside className="detail-panel">
-            <DetailPanel data={data} module={module} selected={selected} navigateToSource={navigateToSource} navigateToQualResponse={navigateToQualResponse} />
-          </aside>
+          {(["issues", "questions", "sources", "evidence"] as Module[]).includes(module) && (
+            <aside className="detail-panel">
+              <DetailPanel data={data} module={module} selected={selected} navigateToSource={navigateToSource} navigateToQualResponse={navigateToQualResponse} />
+            </aside>
+          )}
         </div>
       </main>
     </div>
@@ -713,16 +750,18 @@ function CandidateEditor({ initial, onSave, onCancel }: { initial?: ProblemCandi
   }
   return (
     <form className="editor-panel" onSubmit={(event: FormEvent) => { event.preventDefault(); onSave({ ...draft, updatedAt: new Date().toISOString() }); }}>
-      <div className="section-head"><div><span className="eyebrow">ISSUE RECORD</span><h2>{initial ? "문제 후보 수정" : "새 문제 후보"}</h2></div><button type="button" className="icon-button" onClick={onCancel}>×</button></div>
+      <div className="section-head"><div><span className="eyebrow">사회문제 후보</span><h2>{initial ? "문제 후보 수정" : "어떤 문제를 다룰지 적어 볼까요?"}</h2></div><button type="button" className="icon-button" onClick={onCancel}>×</button></div>
       <div className="form-grid">
         <Field label="문제 후보명" value={draft.title} onChange={(value) => set("title", value)} required placeholder="예: 지역 내 청년 고립과 일상 공간" />
         <Field label="영향받는 사용자" value={draft.affectedUsers} onChange={(value) => set("affectedUsers", value)} placeholder="구체적인 사용자 집단" />
         <Area label="사회적 배경" value={draft.background} onChange={(value) => set("background", value)} />
-        <Area label="발생 원인" value={draft.causes} onChange={(value) => set("causes", value)} />
-        <Area label="기존 해결 방식" value={draft.existingSolutions} onChange={(value) => set("existingSolutions", value)} />
-        <Area label="기존 방식의 한계" value={draft.limitations} onChange={(value) => set("limitations", value)} />
-        <Area label="공간적 개입 가능성" value={draft.spatialPotential} onChange={(value) => set("spatialPotential", value)} />
-        <Area label="설계 실현 가능성" value={draft.feasibility} onChange={(value) => set("feasibility", value)} />
+        <MoreFields count={5}>
+          <Area label="발생 원인" value={draft.causes} onChange={(value) => set("causes", value)} />
+          <Area label="기존 해결 방식" value={draft.existingSolutions} onChange={(value) => set("existingSolutions", value)} />
+          <Area label="기존 방식의 한계" value={draft.limitations} onChange={(value) => set("limitations", value)} />
+          <Area label="공간적 개입 가능성" value={draft.spatialPotential} onChange={(value) => set("spatialPotential", value)} />
+          <Area label="설계 실현 가능성" value={draft.feasibility} onChange={(value) => set("feasibility", value)} />
+        </MoreFields>
       </div>
       <div className="form-actions"><button type="button" className="button quiet" onClick={onCancel}>취소</button><button className="button primary" type="submit">저장</button></div>
     </form>
@@ -811,17 +850,19 @@ function QuestionEditor({ initial, candidates, onSave, onCancel }: { initial?: R
   }
   return (
     <form className="editor-panel" onSubmit={(event: FormEvent) => { event.preventDefault(); onSave({ ...draft, updatedAt: new Date().toISOString() }); }}>
-      <div className="section-head"><div><span className="eyebrow">QUESTION RECORD</span><h2>{initial ? "조사 질문 수정" : "새 조사 질문"}</h2></div><button type="button" className="icon-button" onClick={onCancel}>×</button></div>
+      <div className="section-head"><div><span className="eyebrow">조사 질문</span><h2>{initial ? "조사 질문 수정" : "꼭 확인하고 싶은 질문을 적어 볼까요?"}</h2></div><button type="button" className="icon-button" onClick={onCancel}>×</button></div>
       <div className="form-grid">
         <Field label="핵심 질문" value={draft.title} onChange={(value) => set("title", value)} required placeholder="한 문장으로 조사할 질문을 작성" />
         <SelectField label="조사 진행 상태" value={draft.status} onChange={(value) => set("status", value as ResearchStatus)} options={Object.entries(STATUS_LABELS).map(([value, label]) => ({ value, label }))} />
-        <CheckList label="연결할 문제 후보 (N:N)" options={candidates.map((candidate) => ({ id: candidate.id, label: candidate.title }))} selected={draft.topicIds} onChange={(value) => set("topicIds", value)} />
+        <CheckList label="연결할 문제 후보" options={candidates.map((candidate) => ({ id: candidate.id, label: candidate.title }))} selected={draft.topicIds} onChange={(value) => set("topicIds", value)} />
         <Area label="조사 가설" value={draft.hypothesis} onChange={(value) => set("hypothesis", value)} />
-        <Area label="검증하고자 하는 내용" value={draft.verify} onChange={(value) => set("verify", value)} />
-        <Area label="필요한 자료" value={draft.requiredMaterials} onChange={(value) => set("requiredMaterials", value)} />
-        <Area label="조사 방법" value={draft.methods} onChange={(value) => set("methods", value)} />
-        <Area label="가설을 반박할 가능성이 있는 자료" value={draft.falsificationMaterials} onChange={(value) => set("falsificationMaterials", value)} />
-        <Area label="추가 조사 필요 사항" value={draft.additionalResearch} onChange={(value) => set("additionalResearch", value)} />
+        <MoreFields count={5}>
+          <Area label="검증하고자 하는 내용" value={draft.verify} onChange={(value) => set("verify", value)} />
+          <Area label="필요한 자료" value={draft.requiredMaterials} onChange={(value) => set("requiredMaterials", value)} />
+          <Area label="조사 방법" value={draft.methods} onChange={(value) => set("methods", value)} />
+          <Area label="가설을 반박할 가능성이 있는 자료" value={draft.falsificationMaterials} onChange={(value) => set("falsificationMaterials", value)} />
+          <Area label="추가 조사 필요 사항" value={draft.additionalResearch} onChange={(value) => set("additionalResearch", value)} />
+        </MoreFields>
       </div>
       <div className="form-actions"><button type="button" className="button quiet" onClick={onCancel}>취소</button><button className="button primary" type="submit">저장</button></div>
     </form>
@@ -916,7 +957,7 @@ function SourceEditor({ initial, questions, onSave, onCancel }: { initial?: Sour
   }
   return (
     <form className="editor-panel" onSubmit={(event: FormEvent) => { event.preventDefault(); onSave({ ...draft, updatedAt: new Date().toISOString() }); }}>
-      <div className="section-head"><div><span className="eyebrow">SOURCE RECORD</span><h2>{initial ? "자료 정보 수정" : "새 자료 등록"}</h2></div><button type="button" className="icon-button" onClick={onCancel}>×</button></div>
+      <div className="section-head"><div><span className="eyebrow">자료</span><h2>{initial ? "자료 정보 수정" : "어떤 자료를 읽었나요?"}</h2></div><button type="button" className="icon-button" onClick={onCancel}>×</button></div>
       <div className="form-grid">
         <Field label="자료 제목" value={draft.title} onChange={(value) => set("title", value)} required />
         <SelectField label="자료 유형" value={draft.type} onChange={(value) => set("type", value as SourceType)} options={SOURCE_TYPES.map((type) => ({ value: type, label: type }))} />
@@ -924,16 +965,18 @@ function SourceEditor({ initial, questions, onSave, onCancel }: { initial?: Sour
         <Field label="발행기관" value={draft.publisher} onChange={(value) => set("publisher", value)} />
         <Field label="발행일" value={draft.publishedAt} onChange={(value) => set("publishedAt", value)} placeholder="YYYY-MM-DD 또는 연도" />
         <Field label="원문 URL" value={draft.url} onChange={(value) => set("url", value)} placeholder="https://" type="url" />
-        <Field label="DOI" value={draft.doi} onChange={(value) => set("doi", value)} />
-        <Field label="조사 대상" value={draft.subject} onChange={(value) => set("subject", value)} />
-        <Field label="조사 지역" value={draft.region} onChange={(value) => set("region", value)} />
-        <Field label="조사 기간" value={draft.studyPeriod} onChange={(value) => set("studyPeriod", value)} />
-        <Field label="표본 규모" value={draft.sampleSize} onChange={(value) => set("sampleSize", value)} />
-        <Field label="연구 방법" value={draft.method} onChange={(value) => set("method", value)} />
         <SelectField label="검증 상태" value={draft.verification} onChange={(value) => set("verification", value as VerificationStatus)} options={Object.entries(VERIFICATION_LABELS).map(([value, label]) => ({ value, label }))} />
         <Area label="핵심 내용" value={draft.summary} onChange={(value) => set("summary", value)} />
-        <Area label="자료의 한계" value={draft.limitations} onChange={(value) => set("limitations", value)} />
         <CheckList label="관련 연구 질문" options={questions.map((question) => ({ id: question.id, label: question.title }))} selected={draft.questionIds} onChange={(value) => set("questionIds", value)} />
+        <MoreFields count={7}>
+          <Field label="DOI" value={draft.doi} onChange={(value) => set("doi", value)} />
+          <Field label="조사 대상" value={draft.subject} onChange={(value) => set("subject", value)} />
+          <Field label="조사 지역" value={draft.region} onChange={(value) => set("region", value)} />
+          <Field label="조사 기간" value={draft.studyPeriod} onChange={(value) => set("studyPeriod", value)} />
+          <Field label="표본 규모" value={draft.sampleSize} onChange={(value) => set("sampleSize", value)} />
+          <Field label="연구 방법" value={draft.method} onChange={(value) => set("method", value)} />
+          <Area label="자료의 한계" value={draft.limitations} onChange={(value) => set("limitations", value)} />
+        </MoreFields>
       </div>
       <div className="form-actions"><button type="button" className="button quiet" onClick={onCancel}>취소</button><button className="button primary" type="submit">저장</button></div>
     </form>
@@ -1148,7 +1191,7 @@ function DetailPanel({
   navigateToQualResponse: (id: string) => void;
 }) {
   if (!selected) {
-    return <div className="detail-empty"><div className="detail-cross">＋</div><span className="eyebrow">DETAIL / CONTEXT</span><h2>항목을 선택하세요</h2><p>목록에서 한 항목을 선택하면 연결된 정보와 연구 맥락을 확인할 수 있습니다.</p><div className="detail-rule" /><small>각 기록에는 생성일과 수정일이 자동으로 관리됩니다.</small></div>;
+    return <div className="detail-empty"><span className="eyebrow">자세히 보기</span><h2>목록에서 하나를 눌러 보세요</h2><p>선택한 항목의 내용과 연결된 자료를 여기에서 한눈에 볼 수 있어요.</p><div className="detail-rule" /><GlossaryList /></div>;
   }
   const date = new Date(selected.updatedAt).toLocaleDateString("ko-KR");
   const blocks: { label: string; value: string }[] = [];
