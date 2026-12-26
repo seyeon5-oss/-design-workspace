@@ -255,7 +255,7 @@ export default function CaseStudyPage({
     <div className="page-heading">
       <div className="heading-index">11</div>
       <div className="heading-main"><div className="eyebrow">사례 분석</div><h1>사례의 조건과 효과를 비교합니다</h1><p>보고된 효과와 검증된 효과를 분리하고, 시스템은 최적 사례를 추천하지 않습니다.</p></div>
-      <div className="heading-count"><strong>{String(data.caseStudies.length).padStart(2, "0")}</strong><span>CASES</span></div>
+      <div className="heading-count"><strong>{String(data.caseStudies.length).padStart(2, "0")}</strong><span>개 사례</span></div>
     </div>
     {!isExample && <div className="toolbar">
       <div className="search-box"><span>⌕</span><input aria-label="사례 검색" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="사례, 위치, 문제 검색" /></div>

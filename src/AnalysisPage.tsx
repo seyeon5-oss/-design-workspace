@@ -23,25 +23,25 @@ type EvidenceLinkRelation = InsightEvidenceLink["relation"];
 const SECTION_INFO: Record<Section, { number: string; english: string; title: string; description: string }> = {
   affinity: {
     number: "07",
-    english: "AFFINITY MAPPING / 어피니티 다이어그램",
+    english: "비슷한 근거끼리 묶기",
     title: "근거를 분류하고 반복 패턴을 찾습니다",
-    description: "원본 Evidence를 참조 카드로 배치합니다. 이동·분류는 출처나 응답을 복제하거나 수정하지 않습니다.",
+    description: "앞에서 뽑은 근거를 카드로 놓고 비슷한 것끼리 묶어요. 이동·분류는 출처나 응답을 복제하거나 수정하지 않습니다.",
   },
   causes: {
     number: "08",
-    english: "CAUSE ANALYSIS / 원인·구조 분석",
+    english: "원인 따져 보기",
     title: "문제의 발생 구조와 관계를 살핍니다",
-    description: "네 가지 템플릿이 공통 노드 편집기를 사용합니다. 모든 연결은 방향과 관계 유형, 근거 수준을 구분합니다.",
+    description: "네 가지 템플릿이 공통 항목 편집기를 사용합니다. 모든 연결은 방향과 관계 유형, 근거 수준을 구분합니다.",
   },
   insights: {
     number: "09",
-    english: "INSIGHT MAPPING / 인사이트 도출",
+    english: "발견한 점 정리",
     title: "분석과 근거를 연결해 인사이트를 기록합니다",
     description: "관찰·맥락·반복 패턴·해석을 기록하고 지지·상충·예외 근거와 분석 결과를 연결합니다.",
   },
   spatial: {
     number: "10",
-    english: "SPATIAL OPPORTUNITY / 공간 개입 가능성",
+    english: "공간으로 풀 수 있는지 보기",
     title: "공간 개입의 가능성과 한계를 검토합니다",
     description: "공간 설계가 바꿀 수 있는 조건과 정책·운영·경제 등 비공간 해결의 필요를 분리해 기록합니다.",
   },
@@ -145,7 +145,7 @@ function EvidencePicker({
             </label>;
           })}
         </div>
-      ) : <small className="muted">먼저 Phase 1에서 근거를 등록해 주세요.</small>}
+      ) : <small className="muted">먼저 근거와 주장 단계에서 근거를 등록해 주세요.</small>}
     </fieldset>
   );
 }
@@ -359,7 +359,7 @@ function AffinityPanel({ data, commit, history, isExample, navigateToSource, nav
     <PageHeading section="affinity" count={data.affinityCards.length} />
     {!isExample && <div className="analysis-create-row">
       <form className="compact-form" onSubmit={addCard}>
-        <label className="field"><span>Phase 1 근거에서 카드 만들기</span><select value={newEvidenceId} onChange={(event) => setNewEvidenceId(event.target.value)}><option value="">근거 선택</option>{unplacedEvidence.map((evidence) => <option key={evidence.id} value={evidence.id}>{evidence.excerpt.slice(0, 75) || "발췌 미입력"}</option>)}</select></label>
+        <label className="field"><span>근거에서 카드 만들기</span><select value={newEvidenceId} onChange={(event) => setNewEvidenceId(event.target.value)}><option value="">근거 선택</option>{unplacedEvidence.map((evidence) => <option key={evidence.id} value={evidence.id}>{evidence.excerpt.slice(0, 75) || "발췌 미입력"}</option>)}</select></label>
         <button className="button primary" type="submit" disabled={!newEvidenceId}>근거 카드 추가</button>
       </form>
       <form className="compact-form" onSubmit={createGroup}>
@@ -423,7 +423,7 @@ function AffinityPanel({ data, commit, history, isExample, navigateToSource, nav
         <button className="button primary" type="submit">그룹 저장</button>
       </form>}
       {selectedCard && selectedEvidence && <section className="analysis-panel">
-        <div className="section-head"><div><span className="eyebrow">SOURCE REFERENCE · {selectedEvidence.id.slice(0, 8)}</span><h2>근거 카드 분류</h2></div></div>
+        <div className="section-head"><div><span className="eyebrow">원본 근거</span><h2>근거 카드 분류</h2></div></div>
         {!isExample && <div className="analysis-form-grid">
           <label className="field"><span>분류</span><select value={selectedCard.classification} onChange={(event) => {
             const classification = event.target.value as AffinityCard["classification"];
@@ -580,7 +580,7 @@ function CausePanel({ data, commit, history, isExample, navigateToSource, naviga
     </div>}
     {!diagram ? <div className="empty-state"><strong>원인 분석을 시작하세요</strong><p>문제 트리, 원인·결과, 이해관계자, 사용자·공간 환경 템플릿을 만들 수 있습니다.</p></div> : <>
       <div className="cause-actions">
-        {!isExample && <><label className="field"><span>새 노드 유형</span><select value={nodeKind} onChange={(event) => setNodeKind(event.target.value as CauseNodeKind)}>{Object.entries(NODE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><button className="button" type="button" onClick={addNode}>＋ 노드 추가</button></>}
+        {!isExample && <><label className="field"><span>새 항목 유형</span><select value={nodeKind} onChange={(event) => setNodeKind(event.target.value as CauseNodeKind)}>{Object.entries(NODE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label><button className="button" type="button" onClick={addNode}>＋ 항목 추가</button></>}
         <strong>{DIAGRAM_LABELS[diagram.type]} · {diagram.title}</strong>
       </div>
       <BoardChrome svgRef={svgRef} selectedId={selectedId} history={history} view={view} onPointerDown={() => {}} onPointerMove={pointerMove} onPointerUp={pointerUp} className="cause-board-wrap">
@@ -600,7 +600,7 @@ function CausePanel({ data, commit, history, isExample, navigateToSource, naviga
           const position = dragging?.id === node.id ? dragging : node;
           return <g key={node.id} data-board-id={`node:${node.id}`} transform={`translate(${position.x} ${position.y})`}
             className={`cause-node ${node.confidence} ${selectedId === `node:${node.id}` ? "selected" : ""}`}
-            role="button" tabIndex={0} aria-label={`노드 ${node.title}`} onClick={() => setSelectedId(`node:${node.id}`)}
+            role="button" tabIndex={0} aria-label={`항목 ${node.title}`} onClick={() => setSelectedId(`node:${node.id}`)}
             onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") setSelectedId(`node:${node.id}`); }}
             onPointerDown={(event) => pointerDown(event, node)}>
             <rect width="260" height="104" rx="5" />
@@ -610,13 +610,13 @@ function CausePanel({ data, commit, history, isExample, navigateToSource, naviga
             <text x="12" y="88" className="cause-node-copy">근거 {node.evidenceIds.length}개</text>
           </g>;
         })}
-        {!nodes.length && <text x="400" y="360" className="board-empty-label">노드를 추가해 분석 구조를 만드세요.</text>}
+        {!nodes.length && <text x="400" y="360" className="board-empty-label">항목를 추가해 분석 구조를 만드세요.</text>}
       </BoardChrome>
       {!isExample && <form className="analysis-panel cause-edge-form" onSubmit={addEdge}>
         <div className="section-head"><div><h2>방향 연결 추가</h2></div></div>
         <div className="analysis-form-grid">
-          <label className="field"><span>시작 노드</span><select name="sourceNodeId" required>{nodes.map((node) => <option key={node.id} value={node.id}>{node.title}</option>)}</select></label>
-          <label className="field"><span>도착 노드</span><select name="targetNodeId" required>{nodes.map((node) => <option key={node.id} value={node.id}>{node.title}</option>)}</select></label>
+          <label className="field"><span>시작 항목</span><select name="sourceNodeId" required>{nodes.map((node) => <option key={node.id} value={node.id}>{node.title}</option>)}</select></label>
+          <label className="field"><span>도착 항목</span><select name="targetNodeId" required>{nodes.map((node) => <option key={node.id} value={node.id}>{node.title}</option>)}</select></label>
           <label className="field"><span>관계 유형</span><select name="relation">{Object.entries(RELATION_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label className="field"><span>근거 수준</span><select name="confidence">{Object.entries(CONFIDENCE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label className="field"><span>판단 이유</span><textarea name="rationale" rows={2} /></label>
@@ -626,13 +626,13 @@ function CausePanel({ data, commit, history, isExample, navigateToSource, naviga
         <button className="button" type="submit" disabled={nodes.length < 2}>연결 만들기</button>
       </form>}
       {selectedNode && <form className="analysis-panel" onSubmit={saveNode}>
-        <div className="section-head"><div><h2>노드 편집 · {selectedNode.id.slice(0, 8)}</h2></div><button type="button" className="text-button danger-text" onClick={() => {
+        <div className="section-head"><div><h2>항목 편집 · {selectedNode.id.slice(0, 8)}</h2></div><button type="button" className="text-button danger-text" onClick={() => {
           commit({ ...data, causeNodes: data.causeNodes.filter((node) => node.id !== selectedNode.id), causeEdges: data.causeEdges.filter((edge) => edge.sourceNodeId !== selectedNode.id && edge.targetNodeId !== selectedNode.id), insights: data.insights.map((insight) => insight.causeNodeIds.includes(selectedNode.id) ? { ...insight, causeNodeIds: insight.causeNodeIds.filter((id) => id !== selectedNode.id), updatedAt: new Date().toISOString() } : insight) });
           setSelectedId("");
-        }}>노드 삭제</button></div>
+        }}>항목 삭제</button></div>
         <div className="analysis-form-grid">
-          <label className="field"><span>노드 제목</span><input name="title" defaultValue={selectedNode.title} required /></label>
-          <label className="field"><span>노드 유형</span><select name="kind" defaultValue={selectedNode.kind}>{Object.entries(NODE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label className="field"><span>항목 제목</span><input name="title" defaultValue={selectedNode.title} required /></label>
+          <label className="field"><span>항목 유형</span><select name="kind" defaultValue={selectedNode.kind}>{Object.entries(NODE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label className="field"><span>근거 구분</span><select name="confidence" defaultValue={selectedNode.confidence}>{Object.entries(CONFIDENCE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
           <label className="field"><span>설명</span><textarea name="description" rows={3} defaultValue={selectedNode.description} /></label>
           <label className="field"><span>판단 이유 / 검증할 질문</span><textarea name="rationale" rows={3} defaultValue={selectedNode.rationale} /></label>
@@ -641,11 +641,11 @@ function CausePanel({ data, commit, history, isExample, navigateToSource, naviga
           }} />
           <NodeEvidenceHiddenInput selected={nodeEvidenceDraftFor(selectedNode)} />
         </div>
-        <button className="button primary" type="submit">노드 저장</button>
+        <button className="button primary" type="submit">항목 저장</button>
         <EvidenceReferences data={data} evidenceIds={selectedNode.evidenceIds} navigateToSource={navigateToSource} navigateToQualResponse={navigateToQualResponse} />
       </form>}
       {selectedEdge && <form className="analysis-panel" onSubmit={saveEdge}>
-        <div className="section-head"><div><span className="eyebrow">CAUSE EDGE · {edgeNode(selectedEdge.sourceNodeId)?.title} → {edgeNode(selectedEdge.targetNodeId)?.title}</span><h2>연결 편집</h2></div><button type="button" className="text-button danger-text" onClick={() => {
+        <div className="section-head"><div><span className="eyebrow">원인 연결 · {edgeNode(selectedEdge.sourceNodeId)?.title} → {edgeNode(selectedEdge.targetNodeId)?.title}</span><h2>연결 편집</h2></div><button type="button" className="text-button danger-text" onClick={() => {
           commit({ ...data, causeEdges: data.causeEdges.filter((edge) => edge.id !== selectedEdge.id) });
           setSelectedId("");
         }}>연결 삭제</button></div>
@@ -779,7 +779,7 @@ function InsightEditor({
     </div>
     <div className="analysis-link-grid">
       <ReferenceChecklist label="연결 어피니티 그룹" name="affinityGroupId" items={data.affinityGroups.map((item) => ({ id: item.id, label: item.name }))} selected={initial?.affinityGroupIds ?? []} />
-      <ReferenceChecklist label="연결 원인 분석 노드" name="causeNodeId" items={data.causeNodes.map((item) => ({ id: item.id, label: item.title }))} selected={initial?.causeNodeIds ?? []} />
+      <ReferenceChecklist label="연결 원인 분석 항목" name="causeNodeId" items={data.causeNodes.map((item) => ({ id: item.id, label: item.title }))} selected={initial?.causeNodeIds ?? []} />
       <ReferenceChecklist label="정량 분석" name="quantitativeDatasetId" items={data.quantitativeDatasets.map((item) => ({ id: item.id, label: item.name }))} selected={initial?.quantitativeDatasetIds ?? []} />
       <ReferenceChecklist label="정성 분석" name="qualitativeStudyId" items={data.qualitativeStudies.map((item) => ({ id: item.id, label: item.title }))} selected={initial?.qualitativeStudyIds ?? []} />
     </div>
@@ -868,7 +868,7 @@ function InsightConnections({ data, insight, links, history, navigateToSource, n
     })}</div>
     <div className="analysis-link-grid">
       <RelationSummary label="어피니티 그룹" values={connectedGroups.map((item) => item.name)} />
-      <RelationSummary label="원인 분석 노드" values={connectedNodes.map((item) => item.title)} />
+      <RelationSummary label="원인 분석 항목" values={connectedNodes.map((item) => item.title)} />
       <RelationSummary label="정량 데이터셋" values={connectedDatasets.map((item) => item.name)} />
       <RelationSummary label="정성 분석" values={connectedStudies.map((item) => item.title)} />
     </div>

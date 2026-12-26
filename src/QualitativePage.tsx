@@ -79,7 +79,7 @@ function EvidenceCapture({
   const [questionIds, setQuestionIds] = useState<string[]>([]);
   return (
     <form className="evidence-capture" onSubmit={(event) => { event.preventDefault(); onSave(excerpt.trim(), questionIds); }}>
-      <label className="field"><span>Phase 1 근거로 등록할 문장</span><textarea rows={3} value={excerpt} onChange={(event) => setExcerpt(event.target.value)} required /></label>
+      <label className="field"><span>근거로 등록할 문장</span><textarea rows={3} value={excerpt} onChange={(event) => setExcerpt(event.target.value)} required /></label>
       {questions.length > 0 && <fieldset className="annotation-codes"><legend>연결할 조사 질문 (선택)</legend>{questions.map((question) => <label key={question.id}><input type="checkbox" checked={questionIds.includes(question.id)} onChange={(event) => setQuestionIds((current) => event.target.checked ? [...current, question.id] : current.filter((id) => id !== question.id))} />{question.title}</label>)}</fieldset>}
       <div className="form-actions"><button type="button" className="button quiet" onClick={onCancel}>취소</button><button type="submit" className="button primary" disabled={!excerpt.trim()}>근거 등록</button></div>
     </form>
@@ -296,7 +296,7 @@ export default function QualitativePage({
   }
 
   function deleteStudy() {
-    if (!study || !window.confirm("정성 분석 기록을 삭제할까요? Phase 1 근거 자체는 유지되고, 원본 응답 연결만 해제됩니다.")) return;
+    if (!study || !window.confirm("정성 분석 기록을 삭제할까요? 이미 등록한 근거는 그대로 남고, 원본 응답 연결만 해제됩니다.")) return;
     commitData((current) => removeQualitativeStudy(current, study.id));
     setActiveStudyId("");
   }
@@ -312,7 +312,7 @@ export default function QualitativePage({
         <div className="section-head"><div><h2>인터뷰·관찰 자료 시작</h2></div></div>
         <div className="analysis-form-grid">
           <label className="field"><span>분석 제목</span><input value={newTitle} onChange={(event) => setNewTitle(event.target.value)} placeholder="예: 생활권 공간 이용 인터뷰" required /></label>
-          <label className="field"><span>Phase 1 원본 자료</span><select value={newSourceId} onChange={(event) => setNewSourceId(event.target.value)}><option value="">출처 미연결</option>{data.sources.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
+          <label className="field"><span>원본 자료</span><select value={newSourceId} onChange={(event) => setNewSourceId(event.target.value)}><option value="">출처 미연결</option>{data.sources.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}</select></label>
           <button type="submit" className="button primary">정성 분석 만들기</button>
         </div>
       </form>}
@@ -328,7 +328,7 @@ export default function QualitativePage({
             </div>}
           </div>
           {study && <>
-            {!study.sourceId && <p className="analysis-hint">원본 출처를 연결하면 추출한 문장을 Phase 1 Evidence로 등록할 수 있습니다. 인터뷰 대상은 익명 ID로만 입력하세요.</p>}
+            {!study.sourceId && <p className="analysis-hint">원본 출처를 연결하면 추출한 문장을 근거로 등록할 수 있습니다. 인터뷰 대상은 익명 ID로만 입력하세요.</p>}
             <div className="qual-summary">
               <div><span>익명 참여자</span><strong>{study.participants.length}</strong></div>
               <div><span>질문</span><strong>{study.prompts.length}</strong></div>
@@ -423,7 +423,7 @@ export default function QualitativePage({
                         const code = study.codes.find((item) => item.id === id);
                         return code ? <span className="code-badge" key={id}>{code.name}</span> : null;
                       })}</div>
-                      {study.sourceId && !isExample && <button className="text-button" disabled={linkedEvidence} onClick={() => setCaptureAnnotationId(annotation.id)}>{linkedEvidence ? "Phase 1 근거 등록됨" : "Phase 1 근거로 추출"}</button>}</div>
+                      {study.sourceId && !isExample && <button className="text-button" disabled={linkedEvidence} onClick={() => setCaptureAnnotationId(annotation.id)}>{linkedEvidence ? "근거로 등록됨" : "근거로 등록하기"}</button>}</div>
                       {captureAnnotationId === annotation.id && study.sourceId && <EvidenceCapture initialExcerpt={annotation.excerpt} questions={data.questions} onSave={(excerpt, questionIds) => addEvidence(annotation.id, excerpt, questionIds)} onCancel={() => setCaptureAnnotationId("")} />}
                     </div>;
                   })}</div>

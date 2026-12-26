@@ -20,7 +20,7 @@ import QuantitativePage from "./QuantitativePage";
 import QualitativePage from "./QualitativePage";
 import AiAssistant from "./AiAssistant";
 import AiQuestions from "./AiQuestions";
-import { getApiKey, scoreCandidate } from "./ai";
+import { getApiKey, reviewClaim, reviewSource, scoreCandidate, sourceReviewText, type ClaimReview } from "./ai";
 import { loadWorkspace, saveWorkspace } from "./storage";
 import HomePage, { GlobalSearch, GlossaryList, StepNav, TaskGuide } from "./HomePage";
 import { MODULE_INFO, STAGES, moduleCount, stageOf, stageProgress, type Module, type WorkModule } from "./navigation";
@@ -227,6 +227,7 @@ function App() {
   const [workspace, setWorkspace] = useState<WorkspaceData>(() => defaultWorkspace());
   const [examples, setExamples] = useState<WorkspaceData | null>(null);
   const [aiOpen, setAiOpen] = useState(false);
+  const [openStages, setOpenStages] = useState<string[]>([STAGES[0].id]);
   const [dataset, setDataset] = useState<Dataset>("project");
   const [module, setModule] = useState<Module>("home");
   const [loading, setLoading] = useState(true);
@@ -387,7 +388,7 @@ function App() {
   if (loadError) {
     return (
       <main className="load-error">
-        <p className="eyebrow">LOCAL STORAGE</p>
+        <p className="eyebrow">자동 저장</p>
         <h1>저장 데이터를 열지 못했습니다.</h1>
         <p>{loadError}</p>
         <p>저장 데이터가 손상되었을 수 있습니다. 데이터 초기화 대신 브라우저 저장소를 보존했습니다.</p>
@@ -415,14 +416,17 @@ function App() {
         <nav className="stage-nav" aria-label="리서치 단계">
           {STAGES.map((stage, stageIndex) => {
             const progress = stageProgress(stage, data);
+            const current = module !== "home" && stageOf(module).id === stage.id;
+            const open = current || openStages.includes(stage.id);
             return (
-              <div className="stage-group" key={stage.id}>
-                <div className="stage-title">
+              <div className={open ? "stage-group open" : "stage-group closed"} key={stage.id}>
+                <button className="stage-title" aria-expanded={open} onClick={() => setOpenStages((list) => list.includes(stage.id) ? list.filter((id) => id !== stage.id) : [...list, stage.id])}>
                   <span className="stage-step">{stageIndex + 1}</span>
                   <strong>{stage.label}</strong>
                   <small>{progress.done}/{progress.total}</small>
-                </div>
-                {stage.modules.map((id) => {
+                  <span className="stage-caret" aria-hidden="true">{open ? "▾" : "▸"}</span>
+                </button>
+                {open && stage.modules.map((id) => {
                   const count = moduleCount(id, data);
                   return (
                     <button className={module === id ? "nav-item active" : "nav-item"} key={id} onClick={() => chooseModule(id)} aria-current={module === id ? "page" : undefined}>
@@ -477,7 +481,7 @@ function App() {
             }}>×</button>}
           </div>
         </header>
-        {aiOpen && <AiAssistant data={data} isExample={isExample} onClose={() => setAiOpen(false)} onAddSources={(sources) => updateData((current) => ({ ...current, sources: [...current.sources, ...sources] }))} />}
+        {aiOpen && <AiAssistant data={data} onClose={() => setAiOpen(false)} />}
         {isExample && <div className="example-banner"><strong>예시 데이터</strong><span>실제 조사·출처·검증 결과가 아닙니다. 프로젝트 데이터와 분리되어 저장되지 않습니다.</span></div>}
         {storageState === "error" && <div className="storage-alert" role="alert">자동 저장 실패: {storageError} — JSON 백업으로 데이터를 보존해 주세요.</div>}
         <div className={(["issues", "questions", "sources", "evidence"] as Module[]).includes(module) ? "content-grid" : "content-grid full-grid"}>
@@ -938,6 +942,33 @@ function SourcePage({
   const [typeFilter, setTypeFilter] = useState("all");
   const [verificationFilter, setVerificationFilter] = useState("all");
   const editing = data.sources.find((source) => source.id === editingId);
+  const [reviewingId, setReviewingId] = useState("");
+  const [reviewError, setReviewError] = useState("");
+  async function aiReview(source: Source) {
+    setReviewError("");
+    if (!getApiKey()) {
+      setReviewError("AI 검토를 쓰려면 먼저 위쪽 ✨ AI 도우미 → 설정에서 키를 넣어 주세요.");
+      return;
+    }
+    setReviewingId(source.id);
+    try {
+      const questions = data.questions.map((question) => question.title);
+      const text = sourceReviewText(await reviewSource(source, questions));
+      updateData((current) => ({
+        ...current,
+        sources: current.sources.map((item) => {
+          if (item.id !== source.id) return item;
+          const own = item.limitations.split(/\n?\[AI 검토\][\s\S]*$/)[0].trim();
+          return { ...item, limitations: own ? `${own}\n${text}` : text, updatedAt: new Date().toISOString() };
+        }),
+      }));
+      setSelectedId(source.id);
+    } catch (error) {
+      setReviewError(error instanceof Error ? error.message : "AI 검토에 실패했어요.");
+    } finally {
+      setReviewingId("");
+    }
+  }
   function save(source: Source) {
     updateData((current) => ({ ...current, sources: upsert(current.sources, source) }));
     finishEditor(source.id);
@@ -974,7 +1005,7 @@ function SourcePage({
                 <td>{source.questionIds.length}</td>
                 <td>{evidenceCount}</td>
                 <td><Status tone={source.verification}>{VERIFICATION_LABELS[source.verification]}</Status></td>
-                {!isExample && <td className="row-actions"><button className="text-button" onClick={(event) => { event.stopPropagation(); openEditor(source.id); }}>수정</button><button className="text-button danger-text" onClick={(event) => {
+                {!isExample && <td className="row-actions"><button className="text-button ai-score-button" disabled={!!reviewingId} onClick={(event) => { event.stopPropagation(); void aiReview(source); }}>{reviewingId === source.id ? "검토 중…" : "✨ AI 검토"}</button><button className="text-button" onClick={(event) => { event.stopPropagation(); openEditor(source.id); }}>수정</button><button className="text-button danger-text" onClick={(event) => {
                   event.stopPropagation();
                   if (window.confirm(`자료를 삭제할까요?\n하위 근거 ${evidenceCount}개와 연결된 주장·분석 보드의 근거 참조가 함께 삭제됩니다.`)) {
                     updateData((current) => removeSource(current, source.id));
@@ -985,6 +1016,7 @@ function SourcePage({
             })}
           </tbody>
         </table>
+        {reviewError && <p className="ai-error inline-ai-error" role="alert">{reviewError}</p>}
         {!filtered.length && <EmptyState title={data.sources.length ? "검색 조건에 맞는 자료가 없습니다." : "등록된 자료가 없습니다."} description="논문, 기사, 통계, 보고서, 인터뷰, 설문, 현장 조사, 공간 사례를 등록할 수 있습니다." />}
       </div>
       <p className="table-caption">자료 검증 상태는 사용자가 원문을 확인한 뒤 직접 표시합니다. 시스템은 출처의 진위를 자동 확인하지 않습니다.</p>
@@ -1060,6 +1092,30 @@ function EvidencePage({
     setEditingEvidenceId(null);
     setSelectedId(evidence.id);
   }
+  const [claimReviews, setClaimReviews] = useState<Record<string, ClaimReview>>({});
+  const [claimBusy, setClaimBusy] = useState("");
+  const [claimError, setClaimError] = useState("");
+  async function aiClaim(claim: Claim) {
+    setClaimError("");
+    if (!getApiKey()) {
+      setClaimError("AI 비판을 쓰려면 먼저 위쪽 ✨ AI 도우미 → 설정에서 키를 넣어 주세요.");
+      return;
+    }
+    setClaimBusy(claim.id);
+    try {
+      const links = data.claimEvidenceLinks.filter((link) => link.claimId === claim.id).map((link) => {
+        const evidence = data.evidence.find((item) => item.id === link.evidenceId);
+        const source = evidence ? data.sources.find((item) => item.id === evidence.sourceId) : undefined;
+        return { relation: RELATION_LABELS[link.relation], excerpt: evidence?.excerpt ?? "", source: source?.title ?? "출처 없음", rationale: link.rationale };
+      });
+      const review = await reviewClaim({ text: claim.text, type: CLAIM_LABELS[claim.type] }, links);
+      setClaimReviews((current) => ({ ...current, [claim.id]: review }));
+    } catch (error) {
+      setClaimError(error instanceof Error ? error.message : "AI 비판에 실패했어요.");
+    } finally {
+      setClaimBusy("");
+    }
+  }
   function saveClaim(claim: Claim) {
     updateData((current) => ({ ...current, claims: upsert(current.claims, claim) }));
     setClaimEditor(false);
@@ -1105,7 +1161,7 @@ function EvidencePage({
       }} onCancel={() => { setLinkEditor(false); setEditingLinkId(null); }} />}
       <div className="records-layout">
         <section className="record-section">
-          <div className="section-head"><div><span className="eyebrow">1:N</span><h2>추출 근거 <span className="count-chip">{data.evidence.length}</span></h2></div>{!isExample && <button disabled={!data.sources.length} className="button small-button" onClick={() => openEvidenceEditor()}>＋ 근거 추출</button>}</div>
+          <div className="section-head"><div><span className="eyebrow">자료에서 뽑은 근거</span><h2>추출 근거 <span className="count-chip">{data.evidence.length}</span></h2></div>{!isExample && <button disabled={!data.sources.length} className="button small-button" onClick={() => openEvidenceEditor()}>＋ 근거 추출</button>}</div>
           {!data.sources.length && <p className="inline-hint">근거를 추출하려면 먼저 자료 라이브러리에 원본 자료를 등록해 주세요.</p>}
           <div className="record-list">
             {data.evidence.map((evidence) => {
@@ -1136,7 +1192,7 @@ function EvidencePage({
           </div>
         </section>
         <section className="record-section">
-          <div className="section-head"><div><span className="eyebrow">EVIDENCE N:N</span><h2>주장과 관계 <span className="count-chip">{data.claims.length}</span></h2></div><div className="section-actions">{!isExample && <><button className="button small-button" onClick={() => openClaimEditor()}>＋ 주장</button><button disabled={!data.evidence.length || !data.claims.length} className="button small-button" onClick={() => openLinkEditor()}>↔ 연결</button></>}</div></div>
+          <div className="section-head"><div><span className="eyebrow">근거로 주장 받치기</span><h2>주장과 관계 <span className="count-chip">{data.claims.length}</span></h2></div><div className="section-actions">{!isExample && <><button className="button small-button" onClick={() => openClaimEditor()}>＋ 주장</button><button disabled={!data.evidence.length || !data.claims.length} className="button small-button" onClick={() => openLinkEditor()}>↔ 연결</button></>}</div></div>
           <div className="record-list">
             {data.claims.map((claim) => {
               const links = data.claimEvidenceLinks.filter((link) => link.claimId === claim.id);
@@ -1152,7 +1208,13 @@ function EvidencePage({
                     {!isExample && <button className="text-button" onClick={(event) => { event.stopPropagation(); openLinkEditor(link.id); }}>관계 수정</button>}
                   </div>;
                 })}
-                {!isExample && <div className="record-actions"><button className="text-button" onClick={(event) => { event.stopPropagation(); openClaimEditor(claim.id); }}>주장 수정</button><button className="text-button danger-text" onClick={(event) => {
+                {claimReviews[claim.id] && <div className="ai-claim-review">
+                  <strong>✨ AI 비판 · {claimReviews[claim.id].verdict}</strong>
+                  {claimReviews[claim.id].problems.length > 0 && <ul>{claimReviews[claim.id].problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>}
+                  {claimReviews[claim.id].missing && <p><b>더 필요한 근거</b> {claimReviews[claim.id].missing}</p>}
+                  {claimReviews[claim.id].better && <p><b>고친 주장 예시</b> {claimReviews[claim.id].better}</p>}
+                </div>}
+                {!isExample && <div className="record-actions"><button className="text-button ai-score-button" disabled={!!claimBusy} onClick={(event) => { event.stopPropagation(); void aiClaim(claim); }}>{claimBusy === claim.id ? "따지는 중…" : "✨ AI 비판"}</button><button className="text-button" onClick={(event) => { event.stopPropagation(); openClaimEditor(claim.id); }}>주장 수정</button><button className="text-button danger-text" onClick={(event) => {
                   event.stopPropagation();
                   if (window.confirm("주장과 연결 관계를 삭제할까요?")) {
                     updateData((current) => ({ ...current, claims: current.claims.filter((item) => item.id !== claim.id), claimEvidenceLinks: current.claimEvidenceLinks.filter((link) => link.claimId !== claim.id) }));
@@ -1161,6 +1223,7 @@ function EvidencePage({
                 }}>삭제</button></div>}
               </article>;
             })}
+            {claimError && <p className="ai-error" role="alert">{claimError}</p>}
             {!data.claims.length && <div className="small-empty">조사에서 도출한 주장이나 설계 제안을 기록해 보세요.</div>}
           </div>
         </section>
@@ -1177,14 +1240,14 @@ function EvidenceEditor({ initial, sources, questions, onSave, onCancel }: { ini
   }
   return (
     <form className="editor-panel compact-editor" onSubmit={(event: FormEvent) => { event.preventDefault(); onSave({ ...draft, updatedAt: new Date().toISOString() }); }}>
-      <div className="section-head"><div><span className="eyebrow">SOURCE → EVIDENCE</span><h2>{initial ? "근거 수정" : "원본 자료에서 근거 추출"}</h2></div><button type="button" className="icon-button" onClick={onCancel}>×</button></div>
+      <div className="section-head"><div><span className="eyebrow">자료 → 근거</span><h2>{initial ? "근거 수정" : "원본 자료에서 근거 추출"}</h2></div><button type="button" className="icon-button" onClick={onCancel}>×</button></div>
       <div className="form-grid">
         <SelectField label="원본 자료" value={draft.sourceId} onChange={(value) => set("sourceId", value)} options={sources.map((source) => ({ value: source.id, label: source.title }))} />
         <Field label="페이지 / 위치" value={draft.page} onChange={(value) => set("page", value)} placeholder="예: p. 24, 표 3" />
         <Field label="수치" value={draft.value} onChange={(value) => set("value", value)} placeholder="원문에 기재된 값" />
         <Field label="단위" value={draft.unit} onChange={(value) => set("unit", value)} placeholder="예: 명, %, ㎡" />
         <Area label="원문 발췌" value={draft.excerpt} onChange={(value) => set("excerpt", value)} required rows={4} />
-        <CheckList label="연결 연구 질문 (N:N)" options={questions.map((question) => ({ id: question.id, label: question.title }))} selected={draft.questionIds} onChange={(value) => set("questionIds", value)} />
+        <CheckList label="연결할 조사 질문" options={questions.map((question) => ({ id: question.id, label: question.title }))} selected={draft.questionIds} onChange={(value) => set("questionIds", value)} />
       </div>
       <div className="form-actions"><button type="button" className="button quiet" onClick={onCancel}>취소</button><button className="button primary" type="submit">저장</button></div>
     </form>
@@ -1209,7 +1272,7 @@ function LinkEditor({ initial, evidence, claims, onSave, onCancel }: { initial?:
   const [draft, setDraft] = useState(() => initial ?? createEntity({ evidenceId: evidence[0]?.id ?? "", claimId: claims[0]?.id ?? "", relation: "support" as const, rationale: "" }));
   return (
     <form className="editor-panel compact-editor" onSubmit={(event: FormEvent) => { event.preventDefault(); onSave({ ...draft, updatedAt: new Date().toISOString() }); }}>
-      <div className="section-head"><div><span className="eyebrow">N:N</span><h2>{initial ? "근거–주장 관계 수정" : "근거와 주장 연결"}</h2></div><button type="button" className="icon-button" onClick={onCancel}>×</button></div>
+      <div className="section-head"><div><span className="eyebrow">근거 연결</span><h2>{initial ? "근거–주장 관계 수정" : "근거와 주장 연결"}</h2></div><button type="button" className="icon-button" onClick={onCancel}>×</button></div>
       <div className="form-grid">
         <SelectField label="근거" value={draft.evidenceId} onChange={(value) => setDraft((current) => ({ ...current, evidenceId: value }))} options={evidence.map((item) => ({ value: item.id, label: item.excerpt.slice(0, 80) || "발췌 미입력" }))} />
         <SelectField label="주장" value={draft.claimId} onChange={(value) => setDraft((current) => ({ ...current, claimId: value }))} options={claims.map((item) => ({ value: item.id, label: item.text.slice(0, 80) || "내용 미입력" }))} />
@@ -1243,7 +1306,7 @@ function DetailPanel({
   let kind = "";
   let sourceId = "";
   if (module === "issues" && "background" in selected) {
-    title = selected.title; kind = "PROBLEM CANDIDATE";
+    title = selected.title; kind = "사회문제";
     blocks.push(
       { label: "영향받는 사용자", value: selected.affectedUsers },
       { label: "사회적 배경", value: selected.background },
@@ -1253,7 +1316,7 @@ function DetailPanel({
       { label: "실현 가능성", value: selected.feasibility },
     );
   } else if (module === "questions" && "hypothesis" in selected) {
-    title = selected.title; kind = "RESEARCH QUESTION";
+    title = selected.title; kind = "조사 질문";
     blocks.push(
       { label: "상태", value: STATUS_LABELS[selected.status] },
       { label: "연결 주제", value: data.candidates.filter((candidate) => selected.topicIds.includes(candidate.id)).map((candidate) => candidate.title).join("\n") },
@@ -1265,7 +1328,7 @@ function DetailPanel({
       { label: "연결 근거 수", value: String(data.evidence.filter((evidence) => evidence.questionIds.includes(selected.id)).length) },
     );
   } else if (module === "sources" && "verification" in selected) {
-    title = selected.title; kind = `${selected.type} / SOURCE`;
+    title = selected.title; kind = `자료 · ${selected.type}`;
     blocks.push(
       { label: "저자 / 발행기관", value: [selected.author, selected.publisher].filter(Boolean).join(" · ") },
       { label: "발행일", value: selected.publishedAt },
@@ -1281,7 +1344,7 @@ function DetailPanel({
   } else if (module === "evidence" && "sourceId" in selected) {
     const evidence = selected as Evidence;
     const source = data.sources.find((item) => item.id === evidence.sourceId);
-    title = evidence.excerpt || "원문 발췌"; kind = "EXTRACTED EVIDENCE"; sourceId = evidence.sourceId;
+    title = evidence.excerpt || "원문 발췌"; kind = "근거"; sourceId = evidence.sourceId;
     blocks.push(
       { label: "원문 발췌", value: evidence.excerpt },
       { label: "페이지 / 위치", value: evidence.page },

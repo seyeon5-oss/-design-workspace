@@ -1,51 +1,28 @@
 import { useState, type FormEvent } from "react";
-import { createEntity } from "./domain";
-import type { Source, WorkspaceData } from "./types";
+import type { WorkspaceData } from "./types";
 import {
   DEFAULT_MODEL,
   ask,
   askPrompt,
-  findSourcesPrompt,
+  searchPlanPrompt,
+  SEARCH_SITES,
   getApiKey,
   getModel,
   cleanKey,
   looksLikeKey,
-  parseFoundSources,
+  parseSearchPlans,
   projectContext,
   setApiKey,
   setModel,
   type AiReply,
-  type FoundSource,
+  type SearchPlan,
 } from "./ai";
 
 type Tab = "find" | "ask" | "settings";
 
-function toSource(found: FoundSource): Source {
-  return createEntity({
-    title: found.title,
-    type: found.type,
-    author: "",
-    publisher: found.publisher,
-    publishedAt: found.publishedAt,
-    url: found.url,
-    doi: "",
-    subject: "",
-    region: "",
-    studyPeriod: "",
-    sampleSize: "",
-    method: "",
-    summary: found.summary,
-    verification: "unchecked" as const,
-    limitations: "AI가 찾은 자료예요. 원문을 열어 내용이 맞는지 꼭 확인하세요.",
-    questionIds: [],
-  });
-}
-
-export default function AiAssistant({ data, isExample, onClose, onAddSources }: {
+export default function AiAssistant({ data, onClose }: {
   data: WorkspaceData;
-  isExample: boolean;
   onClose: () => void;
-  onAddSources: (sources: Source[]) => void;
 }) {
   const [hasKey, setHasKey] = useState(() => !!getApiKey());
   const [tab, setTab] = useState<Tab>(() => (getApiKey() ? "find" : "settings"));
@@ -55,10 +32,9 @@ export default function AiAssistant({ data, isExample, onClose, onAddSources }: 
   const [question, setQuestion] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [found, setFound] = useState<FoundSource[]>([]);
-  const [saved, setSaved] = useState<string[]>([]);
+  const [plans, setPlans] = useState<SearchPlan[]>([]);
+  const [copied, setCopied] = useState("");
   const [reply, setReply] = useState<AiReply | null>(null);
-  const [lastSearched, setLastSearched] = useState(true);
 
   function saveSettings(event: FormEvent) {
     event.preventDefault();
@@ -93,14 +69,16 @@ export default function AiAssistant({ data, isExample, onClose, onAddSources }: 
     event.preventDefault();
     if (!topic.trim()) return;
     void run(async () => {
-      setFound([]);
-      setSaved([]);
-      const result = await ask(findSourcesPrompt(topic.trim(), projectContext(data)), true);
-      setLastSearched(result.searched);
-      const items = parseFoundSources(result);
-      if (!items.length) throw new Error("자료를 정리하지 못했어요. 주제를 조금 바꿔서 다시 해 주세요.");
-      setFound(items);
+      setPlans([]);
+      const result = await ask(searchPlanPrompt(topic.trim(), projectContext(data)), false, 0.3);
+      const items = parseSearchPlans(result);
+      if (!items.length) throw new Error("검색 계획을 정리하지 못했어요. 주제를 조금 바꿔서 다시 해 주세요.");
+      setPlans(items);
     });
+  }
+
+  function copy(keyword: string) {
+    void navigator.clipboard?.writeText(keyword).then(() => setCopied(keyword)).catch(() => undefined);
   }
 
   function askQuestion(event: FormEvent) {
@@ -110,18 +88,6 @@ export default function AiAssistant({ data, isExample, onClose, onAddSources }: 
       setReply(null);
       setReply(await ask(askPrompt(question.trim(), projectContext(data)), true));
     });
-  }
-
-  function addOne(item: FoundSource) {
-    onAddSources([toSource(item)]);
-    setSaved((current) => [...current, item.title]);
-  }
-
-  function addAll() {
-    const rest = found.filter((item) => !saved.includes(item.title));
-    if (!rest.length) return;
-    onAddSources(rest.map(toSource));
-    setSaved(found.map((item) => item.title));
   }
 
   return (
@@ -163,32 +129,31 @@ export default function AiAssistant({ data, isExample, onClose, onAddSources }: 
         {tab === "find" && (
           <>
             <form onSubmit={findSources} className="ai-form">
-              <label className="field"><span>어떤 주제의 자료를 찾을까요?</span>
+              <label className="field"><span>어떤 주제의 자료가 필요해요?</span>
                 <input value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="예: 1인 가구 청년의 사회적 고립" />
               </label>
-              <button className="button primary" type="submit" disabled={busy || !topic.trim()}>{busy ? "찾는 중…" : "자료 찾기"}</button>
+              <button className="button primary" type="submit" disabled={busy || !topic.trim()}>{busy ? "정리 중…" : "어디서 찾을지 알려줘"}</button>
+              <p className="ai-note">AI가 자료를 지어내지 않도록, <b>무엇을 · 어디서 · 어떤 검색어로</b> 찾을지만 알려 줘요. 링크를 누르면 그 사이트 검색 결과가 열려요.</p>
             </form>
-            {found.length > 0 && (
+            {plans.length > 0 && (
               <div className="ai-results">
-                <div className="ai-results-head">
-                  <span>{found.length}개 찾았어요</span>
-                  {!isExample && <button className="button small-button" onClick={addAll} disabled={saved.length === found.length}>모두 자료로 저장</button>}
-                </div>
-                {!lastSearched && <p className="ai-warn">인터넷 검색 없이 AI가 아는 내용으로 찾았어요. 꼭 원문을 확인하세요.</p>}
-                {found.map((item) => (
-                  <article className="ai-card" key={item.title}>
-                    <div className="ai-card-top"><span className="type-tag">{item.type}</span><small>{[item.publisher, item.publishedAt].filter(Boolean).join(" · ")}</small></div>
-                    <strong>{item.title}</strong>
-                    {item.summary && <p>{item.summary}</p>}
-                    <div className="ai-card-actions">
-                      {item.url && <a href={item.url} target="_blank" rel="noreferrer">원문 열기 ↗</a>}
-                      {!isExample && (saved.includes(item.title)
-                        ? <span className="ai-ok">✓ 저장됨</span>
-                        : <button className="text-button" onClick={() => addOne(item)}>자료로 저장</button>)}
-                    </div>
-                  </article>
-                ))}
-                <p className="ai-note">저장하면 <b>자료 모음</b>에 "미확인"으로 들어가요. AI가 틀릴 수 있으니 원문을 열어서 확인하세요.</p>
+                <div className="ai-results-head"><span>찾아볼 자료 {plans.length}개</span></div>
+                {plans.map((plan, index) => {
+                  const site = SEARCH_SITES[plan.site];
+                  return (
+                    <article className="ai-card" key={`${plan.keyword}-${index}`}>
+                      <div className="ai-card-top"><span className="type-tag">{site.kind}</span><small>{site.name}</small></div>
+                      {plan.need && <strong>{plan.need}</strong>}
+                      <p>검색어: <b>{plan.keyword}</b></p>
+                      {plan.tip && <p className="ai-tip">⚠ {plan.tip}</p>}
+                      <div className="ai-card-actions">
+                        <a href={site.url(plan.keyword)} target="_blank" rel="noreferrer">{site.name}에서 검색 ↗</a>
+                        <button className="text-button" type="button" onClick={() => copy(plan.keyword)}>{copied === plan.keyword ? "✓ 복사됨" : "검색어 복사"}</button>
+                      </div>
+                    </article>
+                  );
+                })}
+                <p className="ai-note">좋은 자료를 찾으면 <b>자료 모음 → ＋ 자료 등록</b>에 넣어 주세요. 등록한 뒤 <b>✨ AI 검토</b>로 믿을 만한지 따져 볼 수 있어요.</p>
               </div>
             )}
           </>

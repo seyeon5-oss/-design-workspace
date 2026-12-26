@@ -410,7 +410,7 @@ export default function QuantitativePage({
           {previewError && <p className="analysis-error" role="alert">미리보기 오류: {previewError}</p>}
           {csvPreview && (
             <div className="csv-preview">
-              <div className="section-head"><div><span className="eyebrow">IMPORT PREVIEW · {csvPreview.rows.length} ROWS</span><h3>{csvFile?.name} · {encoding === "utf-8" ? "UTF-8" : "CP949/EUC-KR"}</h3></div><button className="button primary" disabled={!datasetName.trim()} onClick={finishImport}>미리보기 데이터 가져오기</button></div>
+              <div className="section-head"><div><span className="eyebrow">미리 보기 · {csvPreview.rows.length}줄</span><h3>{csvFile?.name} · {encoding === "utf-8" ? "UTF-8" : "CP949/EUC-KR"}</h3></div><button className="button primary" disabled={!datasetName.trim()} onClick={finishImport}>미리보기 데이터 가져오기</button></div>
               <div className="table-wrap"><table className="data-table"><thead><tr>{csvPreview.variables.map((variable) => <th key={variable.name}>{variable.name}<small>{variable.dataType === "number" ? "숫자" : variable.dataType === "date" ? "날짜" : "범주/문자"}</small></th>)}</tr></thead><tbody>{csvPreview.rows.slice(0, 8).map((row, index) => <tr key={index}>{csvPreview.variables.map((variable) => <td key={variable.name}>{asCellText(row[variable.name]) || <span className="missing-cell">결측</span>}</td>)}</tr>)}</tbody></table></div>
               <p className="table-caption">앞의 8개 행 미리보기 · 빈 셀은 결측값으로 보존되며 0으로 바꾸지 않습니다.</p>
             </div>
@@ -438,7 +438,7 @@ export default function QuantitativePage({
               </div>
               {activeDataset.sourceId && <p className="table-caption">원본 출처: {data.sources.find((source) => source.id === activeDataset.sourceId)?.title ?? "삭제된 자료"}</p>}
               <section className="analysis-panel data-editor-panel">
-                <div className="section-head"><div><span className="eyebrow">DATA TABLE · {visibleRows.length}/{activeDataset.rows.length} ROWS</span><h2>{activeDataset.name}</h2></div><div className="analysis-actions">
+                <div className="section-head"><div><span className="eyebrow">데이터 표 · {visibleRows.length}/{activeDataset.rows.length}줄</span><h2>{activeDataset.name}</h2></div><div className="analysis-actions">
                   <label className="search-box"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="표에서 검색" /></label>
                   <select aria-label="결측값 필터" value={missingFilterId} onChange={(event) => setMissingFilterId(event.target.value)}><option value="">전체 행</option>{activeDataset.variables.map((variable) => <option key={variable.id} value={variable.id}>{variable.name} 결측만</option>)}</select>
                   {!isExample && <button className="button small-button" onClick={addVariable}>＋ 변수</button>}
