@@ -8,8 +8,8 @@ import { CRITIC, aiJson, aiJsonWithLinks, asIndexes, asList, asText, aiAvailable
 import { insideClaude } from "./claudeHost";
 import { NODE_LABELS, RELATION_LABELS } from "./AnalysisPage";
 
-type Line = [string, string];
-interface Draft {
+export type Line = [string, string];
+export interface Draft {
   heading: string;
   badge?: string;
   lines: Line[];
@@ -30,7 +30,7 @@ function evidenceList(data: WorkspaceData, limit = 60) {
   }).join("\n");
 }
 
-function problemLine(data: WorkspaceData) {
+export function problemLine(data: WorkspaceData) {
   return data.candidates.length ? `학생의 사회문제: ${data.candidates.map((item) => item.title).join(", ")}` : "";
 }
 
@@ -50,7 +50,7 @@ function researchSummary(data: WorkspaceData) {
   ].filter(Boolean).join("\n\n");
 }
 
-function DraftPanel({ title, hint, controls, runLabel, canRun, emptyNote, run, saveLabel, onSave, saveAllLabel, onSaveAll }: {
+export function DraftPanel({ title, hint, controls, runLabel, canRun, emptyNote, run, saveLabel, onSave, saveAllLabel, onSaveAll }: {
   title: string;
   hint: string;
   controls?: ReactNode;

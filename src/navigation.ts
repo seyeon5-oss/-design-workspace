@@ -16,12 +16,15 @@ export type Module =
   | "arguments"
   | "logic"
   | "counterarguments"
-  | "final-research";
+  | "final-research"
+  | "program"
+  | "concept"
+  | "style";
 
 export type WorkModule = Exclude<Module, "home">;
 
 export interface StageInfo {
-  id: "find" | "collect" | "analyze" | "organize";
+  id: "find" | "collect" | "analyze" | "organize" | "space";
   label: string;
   summary: string;
   modules: WorkModule[];
@@ -41,6 +44,7 @@ export const STAGES: StageInfo[] = [
   { id: "collect", label: "자료 모으기", summary: "자료를 등록하고, 필요한 근거와 데이터를 정리해요.", modules: ["sources", "evidence", "quantitative", "qualitative"] },
   { id: "analyze", label: "분석하기", summary: "근거를 묶고 원인을 찾아 인사이트와 공간 기회를 도출해요.", modules: ["affinity", "causes", "insights", "spatial", "cases"] },
   { id: "organize", label: "정리하기", summary: "논리를 점검하고 문제 정의와 보고서로 정리해요.", modules: ["arguments", "logic", "counterarguments", "final-research"] },
+  { id: "space", label: "공간으로", summary: "리서치를 공간 프로그램, 콘셉트, 스타일로 발전시켜요.", modules: ["program", "concept", "style"] },
 ];
 
 export const MODULE_INFO: Record<WorkModule, ModuleInfo> = {
@@ -59,6 +63,9 @@ export const MODULE_INFO: Record<WorkModule, ModuleInfo> = {
   logic: { id: "logic", label: "논리 점검", todo: "근거가 빠진 곳이나 비약이 없는지 단계별로 확인해요.", firstStep: "자동 점검 결과부터 확인해 볼까요?" },
   counterarguments: { id: "counterarguments", label: "반론 검토", todo: "내 주장에 대한 반론과 대안을 적고 어떻게 판단했는지 남겨요.", firstStep: "가장 먼저 나올 것 같은 반론 하나를 적어 볼까요?" },
   "final-research": { id: "final-research", label: "문제 정의 · 보고서", todo: "최종 문제를 정의하고 설계 방향, 브리프, 보고서로 정리해요.", firstStep: "최종 문제 정의 초안을 적어 볼까요?" },
+  program: { id: "program", label: "공간 프로그램", todo: "필요한 실과 면적, 가까워야 할 실을 근거와 함께 정해요.", firstStep: "꼭 필요한 실 하나를 적어 볼까요?" },
+  concept: { id: "concept", label: "콘셉트 · 모티브", todo: "인사이트에서 콘셉트를 만들고 형태·재료·빛·색으로 옮겨요.", firstStep: "인사이트 하나로 콘셉트 문장을 적어 볼까요?" },
+  style: { id: "style", label: "스타일 · 무드보드", todo: "콘셉트에 맞는 실제 레퍼런스를 찾고 무드보드로 정리해요.", firstStep: "콘셉트를 고르고 레퍼런스를 찾아볼까요?" },
 };
 
 export const WORK_ORDER: WorkModule[] = STAGES.flatMap((stage) => stage.modules);
@@ -92,6 +99,9 @@ export function moduleCount(module: WorkModule, data: WorkspaceData): number {
     case "logic": return data.logicReviews.length;
     case "counterarguments": return data.counterarguments.length;
     case "final-research": return data.finalProblemDefinitions.length + data.designStrategies.length + data.researchReports.length;
+    case "program": return data.spaceRooms.length;
+    case "concept": return data.designConcepts.length;
+    case "style": return data.styleReferences.length;
   }
 }
 
@@ -100,7 +110,7 @@ export function stageProgress(stage: StageInfo, data: WorkspaceData): { done: nu
 }
 
 export function nextTask(data: WorkspaceData): WorkModule {
-  return WORK_ORDER.find((module) => moduleCount(module, data) === 0) ?? "final-research";
+  return WORK_ORDER.find((module) => moduleCount(module, data) === 0) ?? "style";
 }
 
 export function isWorkspaceEmpty(data: WorkspaceData): boolean {
@@ -143,6 +153,9 @@ export function allRecords(data: WorkspaceData): SearchHit[] {
   push("final-research", "문제 정의", data.finalProblemDefinitions, (item: { title: string }) => text(item.title, "제목 없는 문제 정의"));
   push("final-research", "설계 전략", data.designStrategies, (item: { title: string }) => text(item.title, "제목 없는 설계 전략"));
   push("final-research", "보고서", data.researchReports, (item: { title: string }) => text(item.title, "제목 없는 보고서"));
+  push("program", "실", data.spaceRooms, (item: { name: string }) => text(item.name, "이름 없는 실"));
+  push("concept", "콘셉트", data.designConcepts, (item: { title: string }) => text(item.title, "제목 없는 콘셉트"));
+  push("style", "레퍼런스", data.styleReferences, (item: { title: string }) => text(item.title, "제목 없는 레퍼런스"));
   return hits;
 }
 
