@@ -1,5 +1,7 @@
-import { useState, type FormEvent } from "react";
-import type { WorkspaceData } from "./types";
+import { useEffect, useState, type FormEvent } from "react";
+import { createEntity } from "./domain";
+import type { Source, WorkspaceData } from "./types";
+import { claudeCanSearch, insideClaude } from "./claudeHost";
 import {
   DEFAULT_MODEL,
   ask,
@@ -14,18 +16,52 @@ import {
   projectContext,
   setApiKey,
   setModel,
+  aiAvailable,
+  parseRealSources,
+  realSourcesPrompt,
   type AiReply,
+  type RealSource,
   type SearchPlan,
 } from "./ai";
 
+function toSource(found: RealSource): Source {
+  return createEntity({
+    title: found.title,
+    type: found.type,
+    author: "",
+    publisher: found.publisher,
+    publishedAt: found.publishedAt,
+    url: found.url,
+    doi: "",
+    subject: "",
+    region: "",
+    studyPeriod: "",
+    sampleSize: "",
+    method: "",
+    summary: found.summary,
+    verification: "unchecked" as const,
+    limitations: found.verified ? "AI가 웹 검색으로 찾은 자료예요. 원문을 열어 숫자와 날짜를 확인하세요." : "AI가 찾았지만 검색 결과에서 주소를 확인하지 못했어요. 꼭 원문이 있는지 확인하세요.",
+    questionIds: [],
+  });
+}
+
 type Tab = "find" | "ask" | "settings";
 
-export default function AiAssistant({ data, onClose }: {
+export default function AiAssistant({ data, isExample, onClose, onAddSources }: {
   data: WorkspaceData;
+  isExample: boolean;
   onClose: () => void;
+  onAddSources: (sources: Source[]) => void;
 }) {
-  const [hasKey, setHasKey] = useState(() => !!getApiKey());
-  const [tab, setTab] = useState<Tab>(() => (getApiKey() ? "find" : "settings"));
+  const claude = insideClaude();
+  const [hasKey, setHasKey] = useState(() => aiAvailable());
+  const [tab, setTab] = useState<Tab>(() => (aiAvailable() ? "find" : "settings"));
+  const [canSearch, setCanSearch] = useState(false);
+  const [found, setFound] = useState<RealSource[]>([]);
+  const [saved, setSaved] = useState<string[]>([]);
+  useEffect(() => {
+    if (claude) void claudeCanSearch().then(setCanSearch);
+  }, [claude]);
   const [keyDraft, setKeyDraft] = useState("");
   const [modelDraft, setModelDraft] = useState(() => getModel());
   const [topic, setTopic] = useState(() => data.candidates[0]?.title ?? "");
@@ -70,11 +106,32 @@ export default function AiAssistant({ data, onClose }: {
     if (!topic.trim()) return;
     void run(async () => {
       setPlans([]);
+      setFound([]);
+      setSaved([]);
+      if (canSearch) {
+        const reply = await ask(realSourcesPrompt(topic.trim(), projectContext(data)), true);
+        const items = parseRealSources(reply);
+        if (!items.length) throw new Error("자료를 정리하지 못했어요. 주제를 조금 바꿔서 다시 해 주세요.");
+        setFound(items);
+        return;
+      }
       const result = await ask(searchPlanPrompt(topic.trim(), projectContext(data)), false, 0.3);
       const items = parseSearchPlans(result);
       if (!items.length) throw new Error("검색 계획을 정리하지 못했어요. 주제를 조금 바꿔서 다시 해 주세요.");
       setPlans(items);
     });
+  }
+
+  function addOne(item: RealSource) {
+    onAddSources([toSource(item)]);
+    setSaved((current) => [...current, item.title]);
+  }
+
+  function addAll() {
+    const rest = found.filter((item) => item.verified && !saved.includes(item.title));
+    if (!rest.length) return;
+    onAddSources(rest.map(toSource));
+    setSaved((current) => [...current, ...rest.map((item) => item.title)]);
   }
 
   function copy(keyword: string) {
@@ -103,7 +160,14 @@ export default function AiAssistant({ data, onClose }: {
       </div>
 
       <div className="ai-body">
-        {tab === "settings" && (
+        {tab === "settings" && claude && (
+          <div className="ai-form">
+            <p className="ai-guide">✓ Claude로 작동 중이에요</p>
+            <p className="ai-note">API 키가 필요 없어요. AI 버튼을 쓰면 세연님 Claude 사용량에서 차감돼요.{canSearch ? " 웹 검색도 쓸 수 있어서, 자료 찾기에서 실제 출처를 가져와요." : ""}</p>
+            <p className="ai-note">처음 AI 버튼을 누르면 Claude 사용 허락을 한 번 물어봐요.</p>
+          </div>
+        )}
+        {tab === "settings" && !claude && (
           <form onSubmit={saveSettings} className="ai-form">
             <p className="ai-guide">구글 무료 AI 키가 필요해요. 처음 한 번만 넣으면 돼요.</p>
             <ol className="ai-steps">
@@ -132,9 +196,32 @@ export default function AiAssistant({ data, onClose }: {
               <label className="field"><span>어떤 주제의 자료가 필요해요?</span>
                 <input value={topic} onChange={(event) => setTopic(event.target.value)} placeholder="예: 1인 가구 청년의 사회적 고립" />
               </label>
-              <button className="button primary" type="submit" disabled={busy || !topic.trim()}>{busy ? "정리 중…" : "어디서 찾을지 알려줘"}</button>
-              <p className="ai-note">AI가 자료를 지어내지 않도록, <b>무엇을 · 어디서 · 어떤 검색어로</b> 찾을지만 알려 줘요. 링크를 누르면 그 사이트 검색 결과가 열려요.</p>
+              <button className="button primary" type="submit" disabled={busy || !topic.trim()}>{busy ? (canSearch ? "웹에서 찾는 중… (1분쯤)" : "정리 중…") : canSearch ? "웹에서 진짜 자료 찾기" : "어디서 찾을지 알려줘"}</button>
+              {canSearch
+                ? <p className="ai-note">Claude가 <b>실제로 웹을 검색</b>해서 찾은 자료만 보여 줘요. 주소가 검색 결과에서 확인된 자료에는 ✓가 붙어요.</p>
+                : <p className="ai-note">AI가 자료를 지어내지 않도록, <b>무엇을 · 어디서 · 어떤 검색어로</b> 찾을지만 알려 줘요. 링크를 누르면 그 사이트 검색 결과가 열려요.</p>}
             </form>
+            {found.length > 0 && (
+              <div className="ai-results">
+                <div className="ai-results-head">
+                  <span>자료 {found.length}개</span>
+                  {!isExample && <button className="button small-button" onClick={addAll} disabled={!found.some((item) => item.verified && !saved.includes(item.title))}>✓ 확인된 것 모두 저장</button>}
+                </div>
+                {found.map((item) => (
+                  <article className="ai-card" key={item.title}>
+                    <div className="ai-card-top"><span className="type-tag">{item.type}</span><small>{[item.publisher, item.publishedAt].filter(Boolean).join(" · ")}</small></div>
+                    <strong>{item.title}</strong>
+                    {item.summary && <p>{item.summary}</p>}
+                    {item.verified ? <p className="ai-ok">✓ 검색 결과에서 주소 확인됨</p> : <p className="ai-tip">⚠ 주소를 확인하지 못했어요. 원문이 있는지 꼭 확인하세요.</p>}
+                    <div className="ai-card-actions">
+                      {item.url ? <a href={item.url} target="_blank" rel="noreferrer">원문 열기 ↗</a> : <span />}
+                      {!isExample && (saved.includes(item.title) ? <span className="ai-ok">✓ 저장됨</span> : <button className="text-button" onClick={() => addOne(item)}>자료로 저장</button>)}
+                    </div>
+                  </article>
+                ))}
+                <p className="ai-note">저장하면 <b>자료 모음</b>에 "미확인"으로 들어가요. 원문을 열어 숫자와 날짜를 확인한 뒤 확인 상태를 바꿔 주세요.</p>
+              </div>
+            )}
             {plans.length > 0 && (
               <div className="ai-results">
                 <div className="ai-results-head"><span>찾아볼 자료 {plans.length}개</span></div>

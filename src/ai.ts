@@ -2,6 +2,16 @@
 // 키는 이 브라우저(localStorage)에만 저장되고, 코드·GitHub에는 올라가지 않는다.
 
 import type { SourceType, WorkspaceData } from "./types";
+import { askClaude, insideClaude } from "./claudeHost";
+
+// Claude 안에서는 Claude가, 그 밖에서는 Gemini 키가 AI를 맡는다.
+export function aiAvailable(): boolean {
+  return insideClaude() || !!getApiKey();
+}
+
+export function aiEngine(): "claude" | "gemini" {
+  return insideClaude() ? "claude" : "gemini";
+}
 
 const KEY_STORAGE = "rw-gemini-key";
 const MODEL_STORAGE = "rw-gemini-model";
@@ -142,6 +152,7 @@ function retryable(error: unknown): boolean {
 }
 
 export async function ask(prompt: string, wantSearch: boolean, temperature?: number): Promise<AiReply> {
+  if (insideClaude()) return askClaude(prompt, wantSearch);
   const models = [getModel(), ...FALLBACK_MODELS.filter((model) => model !== getModel())];
   const attempts: [string, boolean][] = [];
   models.forEach((model, index) => {
@@ -612,15 +623,20 @@ export async function extractEvidence(text: string, sourceTitle: string, questio
 }
 
 // ---------- 분석 단계 공통 ----------
-export async function aiJson(prompt: string, kind: "array" | "object"): Promise<unknown> {
-  const reply = await ask(prompt, false, 0.2);
+export async function aiJson(prompt: string, kind: "array" | "object", webSearch = false): Promise<unknown> {
+  const value = await aiJsonWithLinks(prompt, kind, webSearch);
+  return value.value;
+}
+
+export async function aiJsonWithLinks(prompt: string, kind: "array" | "object", webSearch = false): Promise<{ value: unknown; links: AiReply["links"] }> {
+  const reply = await ask(prompt, webSearch, 0.2);
   const match = reply.text.match(kind === "array" ? /\[[\s\S]*\]/ : /\{[\s\S]*\}/);
   const fail = () => new AiError("AI가 결과를 정리하지 못했어요. 다시 눌러 주세요.");
   if (!match) throw fail();
   try {
     const value = JSON.parse(match[0]);
     if (kind === "array" ? !Array.isArray(value) : !value || typeof value !== "object" || Array.isArray(value)) throw fail();
-    return value;
+    return { value, links: reply.links };
   } catch {
     throw fail();
   }
@@ -638,4 +654,61 @@ export function asList(value: unknown): string[] {
 
 export function asIndexes(value: unknown, max: number): number[] {
   return Array.isArray(value) ? [...new Set(value.map(Number).filter((item) => Number.isInteger(item) && item >= 1 && item <= max))] : [];
+}
+
+// ---------- Claude 웹 검색으로 진짜 자료 찾기 ----------
+export interface RealSource {
+  title: string;
+  type: SourceType;
+  publisher: string;
+  publishedAt: string;
+  url: string;
+  summary: string;
+  verified: boolean; // 검색 결과 출처 목록에 실제로 있는 주소인지
+}
+
+export function realSourcesPrompt(topic: string, context: string): string {
+  return [
+    "너는 실내디자인 졸업작품 리서치를 돕는 꼼꼼하고 비판적인 조교야.",
+    `주제: ${topic}`,
+    `학생의 현재 리서치 상황:\n${context}`,
+    "웹 검색으로 이 주제의 근거가 될 실제 자료를 5~6개 찾아 줘. 통계(통계청·KOSIS·지자체), 정부·연구기관 보고서, 논문, 신뢰할 만한 기사, 실제 공간 사례를 골고루.",
+    "한국 자료를 우선하고, 최근 5년 자료를 우선해.",
+    "검색에서 실제로 연 페이지의 주소만 url에 써. 주소를 지어내지 마. 검색으로 확인 못 한 자료는 넣지 마.",
+    "summary는 그 페이지에 실제로 적힌 내용만 쉬운 한국어 2문장으로, 숫자가 있으면 숫자와 기준 연도를 같이.",
+    `type은 이 중 하나: ${SOURCE_TYPE_LIST.join(", ")}`,
+    "마지막에 아래 JSON 배열만 출력해.",
+    '[{"title":"","type":"통계","publisher":"","publishedAt":"","url":"https://","summary":""}]',
+  ].join("\n");
+}
+
+function sameUrl(a: string, b: string): boolean {
+  try {
+    const x = new URL(a);
+    const y = new URL(b);
+    return x.host.replace(/^www\./, "") === y.host.replace(/^www\./, "") && x.pathname.replace(/\/$/, "") === y.pathname.replace(/\/$/, "");
+  } catch {
+    return false;
+  }
+}
+
+export function parseRealSources(reply: AiReply): RealSource[] {
+  const match = reply.text.match(/\[[\s\S]*\]/);
+  if (!match) return [];
+  let raw: unknown;
+  try {
+    raw = JSON.parse(match[0]);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => !!item && typeof item === "object")
+    .map((item) => {
+      const text = (key: string) => (typeof item[key] === "string" ? (item[key] as string).trim() : "");
+      const url = /^https:\/\//.test(text("url")) ? text("url") : "";
+      const type = SOURCE_TYPE_LIST.find((value) => value === text("type")) ?? "기사";
+      return { title: text("title"), type, publisher: text("publisher"), publishedAt: text("publishedAt"), url, summary: text("summary"), verified: !!url && reply.links.some((link) => sameUrl(link.url, url)) };
+    })
+    .filter((item) => item.title);
 }

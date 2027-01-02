@@ -23,8 +23,8 @@ import AiQuestions from "./AiQuestions";
 import AiSourceFill from "./AiSourceFill";
 import AiEvidence from "./AiEvidence";
 import AiStagePanel from "./AiStagePanel";
-import { getApiKey, reviewClaim, reviewSource, scoreCandidate, sourceReviewText, type ClaimReview } from "./ai";
-import { loadWorkspace, saveWorkspace } from "./storage";
+import { reviewClaim, reviewSource, scoreCandidate, sourceReviewText, type ClaimReview, aiAvailable } from "./ai";
+import { loadWorkspace, saveWorkspace, storageMode } from "./storage";
 import HomePage, { GlobalSearch, GlossaryList, StepNav, TaskGuide } from "./HomePage";
 import { MODULE_INFO, STAGES, moduleCount, stageOf, stageProgress, type Module, type WorkModule } from "./navigation";
 import type {
@@ -42,6 +42,8 @@ import type {
   VerificationStatus,
   WorkspaceData,
 } from "./types";
+import { confirmAction, notify } from "./dialog";
+import { saveFile } from "./claudeHost";
 
 type Dataset = "project" | "example";
 
@@ -327,12 +329,7 @@ function App() {
       data: workspace,
     };
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = `research-workspace-${new Date().toISOString().slice(0, 10)}.json`;
-    anchor.click();
-    URL.revokeObjectURL(url);
+    saveFile(`research-workspace-${new Date().toISOString().slice(0, 10)}.json`, blob).catch((error) => notify(error instanceof Error ? error.message : "저장하지 못했어요."));
   }
 
   async function restoreBackup(file?: File) {
@@ -340,14 +337,14 @@ function App() {
     try {
       const parsed: unknown = JSON.parse(await file.text());
       const backup = validateAndReadBackup(parsed);
-      if (window.confirm("복원하면 현재 프로젝트 데이터가 백업 파일의 데이터로 대체됩니다. 계속할까요?")) {
+      if (confirmAction("복원하면 현재 프로젝트 데이터가 백업 파일의 데이터로 대체됩니다. 계속할까요?")) {
         setWorkspace(backup.data);
         setDataset("project");
         setSelectedId("");
         setEditorOpen(false);
       }
     } catch (error) {
-      window.alert(error instanceof Error ? `백업을 복원하지 못했습니다.\n${error.message}` : "백업 파일을 읽지 못했습니다.");
+      notify(error instanceof Error ? `백업을 복원하지 못했습니다.\n${error.message}` : "백업 파일을 읽지 못했습니다.");
     } finally {
       if (fileInput.current) fileInput.current.value = "";
     }
@@ -446,7 +443,7 @@ function App() {
             <button className="button ai-open" onClick={() => setAiOpen(true)}>✨ AI 도우미</button>
             <div className="save-indicator" role="status">
               <span className={`save-dot ${storageState}`} />
-              {storageState === "saving" ? "저장 중…" : storageState === "error" ? "⚠ 저장 실패" : "✓ 저장됨"}
+              {storageState === "saving" ? "저장 중…" : storageState === "error" ? "⚠ 저장 실패" : storageMode === "offline" ? "⚠ 이 기기에만 저장됨" : storageMode === "cloud" ? "✓ Claude에 저장됨" : "✓ 저장됨"}
             </div>
             <button className="button quiet" onClick={downloadBackup}>JSON 내보내기</button>
             <button className="button quiet" onClick={() => fileInput.current?.click()}>백업 복원</button>
@@ -463,7 +460,7 @@ function App() {
               <button className="button sample-load" onClick={loadExamples}>예시 불러오기</button>
             )}
             {examples && <button className="icon-button remove-samples" title="예시 데이터 제거" aria-label="예시 데이터 제거" onClick={() => {
-              if (window.confirm("휘발성 예시 데이터를 제거할까요? 프로젝트 데이터에는 영향이 없습니다.")) {
+              if (confirmAction("휘발성 예시 데이터를 제거할까요? 프로젝트 데이터에는 영향이 없습니다.")) {
                 setExamples(null);
                 setDataset("project");
                 setSelectedId("");
@@ -471,7 +468,7 @@ function App() {
             }}>×</button>}
           </div>
         </header>
-        {aiOpen && <AiAssistant data={data} onClose={() => setAiOpen(false)} />}
+        {aiOpen && <AiAssistant data={data} isExample={isExample} onClose={() => setAiOpen(false)} onAddSources={(sources) => updateData((current) => ({ ...current, sources: [...current.sources, ...sources] }))} />}
         {isExample && <div className="example-banner"><strong>예시 데이터</strong><span>실제 조사·출처·검증 결과가 아닙니다. 프로젝트 데이터와 분리되어 저장되지 않습니다.</span></div>}
         {storageState === "error" && <div className="storage-alert" role="alert">자동 저장 실패: {storageError} — JSON 백업으로 데이터를 보존해 주세요.</div>}
         <div className={(["issues", "questions", "sources", "evidence"] as Module[]).includes(module) ? "content-grid" : "content-grid full-grid"}>
@@ -634,7 +631,7 @@ function IssuePage({
   }
   async function aiScore(candidate: ProblemCandidate) {
     setScoreError("");
-    if (!getApiKey()) {
+    if (!aiAvailable()) {
       setScoreError("AI 점수를 쓰려면 먼저 위쪽 ✨ AI 도우미 → 설정에서 키를 넣어 주세요.");
       return;
     }
@@ -722,7 +719,7 @@ function IssuePage({
                     <button className="text-button danger-text" onClick={(event) => {
                       event.stopPropagation();
                       const topicQuestions = data.questions.filter((question) => question.topicIds.includes(candidate.id)).length;
-                      if (window.confirm(`문제 후보를 삭제할까요? 연결된 질문 ${topicQuestions}개의 주제 연결이 해제됩니다.`)) {
+                      if (confirmAction(`문제 후보를 삭제할까요? 연결된 질문 ${topicQuestions}개의 주제 연결이 해제됩니다.`)) {
                         updateData((current) => removeCandidate(current, candidate.id));
                         if (selectedId === candidate.id) setSelectedId("");
                       }
@@ -764,7 +761,7 @@ function CriteriaEditor({ data, updateData, isExample }: { data: WorkspaceData; 
           <input aria-label="평가 기준명" value={criterion.name} disabled={isExample} onChange={(event) => changeCriterion(criterion.id, { name: event.target.value })} />
           <label><span>가중치</span><input aria-label={`${criterion.name} 가중치`} type="number" min="0" max="100" step="1" value={Math.round(criterion.weight * 100)} disabled={isExample} onChange={(event) => changeCriterion(criterion.id, { weight: Math.min(100, Math.max(0, Number(event.target.value) || 0)) / 100 })} /><small>%</small></label>
           {!isExample && <button className="icon-button" aria-label={`${criterion.name} 기준 삭제`} onClick={() => {
-            if (data.criteria.length === 1) return window.alert("평가 기준을 최소 하나 이상 유지해 주세요.");
+            if (data.criteria.length === 1) return notify("평가 기준을 최소 하나 이상 유지해 주세요.");
             updateData((current) => ({
               ...current,
               criteria: current.criteria.filter((item) => item.id !== criterion.id),
@@ -871,7 +868,7 @@ function QuestionPage({
                   <td>{question.additionalResearch ? <span className="warning-copy">필요 항목 있음</span> : <span className="muted">—</span>}</td>
                   {!isExample && <td className="row-actions"><button className="text-button" onClick={(event) => { event.stopPropagation(); openEditor(question.id); }}>수정</button><button className="text-button danger-text" onClick={(event) => {
                     event.stopPropagation();
-                    if (window.confirm("질문을 삭제할까요? 자료와 근거에 연결된 질문 관계도 해제됩니다.")) {
+                    if (confirmAction("질문을 삭제할까요? 자료와 근거에 연결된 질문 관계도 해제됩니다.")) {
                       updateData((current) => removeQuestion(current, question.id));
                       if (selectedId === question.id) setSelectedId("");
                     }
@@ -946,7 +943,7 @@ function SourcePage({
   const [reviewError, setReviewError] = useState("");
   async function aiReview(source: Source) {
     setReviewError("");
-    if (!getApiKey()) {
+    if (!aiAvailable()) {
       setReviewError("AI 검토를 쓰려면 먼저 위쪽 ✨ AI 도우미 → 설정에서 키를 넣어 주세요.");
       return;
     }
@@ -1009,7 +1006,7 @@ function SourcePage({
                 <td><Status tone={source.verification}>{VERIFICATION_LABELS[source.verification]}</Status></td>
                 {!isExample && <td className="row-actions"><button className="text-button ai-score-button" disabled={!!reviewingId} onClick={(event) => { event.stopPropagation(); void aiReview(source); }}>{reviewingId === source.id ? "검토 중…" : "✨ AI 검토"}</button><button className="text-button" onClick={(event) => { event.stopPropagation(); openEditor(source.id); }}>수정</button><button className="text-button danger-text" onClick={(event) => {
                   event.stopPropagation();
-                  if (window.confirm(`자료를 삭제할까요?\n하위 근거 ${evidenceCount}개와 연결된 주장·분석 보드의 근거 참조가 함께 삭제됩니다.`)) {
+                  if (confirmAction(`자료를 삭제할까요?\n하위 근거 ${evidenceCount}개와 연결된 주장·분석 보드의 근거 참조가 함께 삭제됩니다.`)) {
                     updateData((current) => removeSource(current, source.id));
                     if (selectedId === source.id) setSelectedId("");
                   }
@@ -1100,7 +1097,7 @@ function EvidencePage({
   const [claimError, setClaimError] = useState("");
   async function aiClaim(claim: Claim) {
     setClaimError("");
-    if (!getApiKey()) {
+    if (!aiAvailable()) {
       setClaimError("AI 비판을 쓰려면 먼저 위쪽 ✨ AI 도우미 → 설정에서 키를 넣어 주세요.");
       return;
     }
@@ -1159,7 +1156,7 @@ function EvidencePage({
       {linkEditor && <LinkEditor key={editingLinkId ?? "new-link"} initial={linkDraft} evidence={data.evidence} claims={data.claims} onSave={(link) => {
         const duplicate = data.claimEvidenceLinks.find((item) => item.evidenceId === link.evidenceId && item.claimId === link.claimId && item.id !== link.id);
         if (duplicate) {
-          window.alert("이 근거와 주장 관계가 이미 있습니다. 기존 관계를 수정해 주세요.");
+          notify("이 근거와 주장 관계가 이미 있습니다. 기존 관계를 수정해 주세요.");
           return;
         }
         saveLink(link);
@@ -1186,7 +1183,7 @@ function EvidencePage({
                 })}{links.map((link) => <span className="relation-chip" key={link.id}>{RELATION_LABELS[link.relation]}</span>)}</div>
                 {!isExample && <div className="record-actions"><button className="text-button" onClick={(event) => { event.stopPropagation(); openEvidenceEditor(evidence.id); }}>수정</button><button className="text-button danger-text" onClick={(event) => {
                   event.stopPropagation();
-                  if (window.confirm("이 근거와 연결된 주장 관계를 함께 삭제할까요?")) {
+                  if (confirmAction("이 근거와 연결된 주장 관계를 함께 삭제할까요?")) {
                     updateData((current) => removeEvidence(current, evidence.id));
                     if (selectedId === evidence.id) setSelectedId("");
                   }
@@ -1221,7 +1218,7 @@ function EvidencePage({
                 </div>}
                 {!isExample && <div className="record-actions"><button className="text-button ai-score-button" disabled={!!claimBusy} onClick={(event) => { event.stopPropagation(); void aiClaim(claim); }}>{claimBusy === claim.id ? "따지는 중…" : "✨ AI 비판"}</button><button className="text-button" onClick={(event) => { event.stopPropagation(); openClaimEditor(claim.id); }}>주장 수정</button><button className="text-button danger-text" onClick={(event) => {
                   event.stopPropagation();
-                  if (window.confirm("주장과 연결 관계를 삭제할까요?")) {
+                  if (confirmAction("주장과 연결 관계를 삭제할까요?")) {
                     updateData((current) => ({ ...current, claims: current.claims.filter((item) => item.id !== claim.id), claimEvidenceLinks: current.claimEvidenceLinks.filter((link) => link.claimId !== claim.id) }));
                     if (selectedId === claim.id) setSelectedId("");
                   }

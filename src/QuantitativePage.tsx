@@ -3,6 +3,8 @@ import { createEntity } from "./domain";
 import { decodeCsv, parseCsv, type CsvEncoding } from "./csv";
 import { annualChanges, crossTab, frequency, groupSummary, missingCellCount, numericSummary } from "./quantitative";
 import type { DataType, QuantitativeDataset, WorkspaceData } from "./types";
+import { confirmAction, notify } from "./dialog";
+import { saveFile } from "./claudeHost";
 
 type ChartType = "bar" | "line" | "stacked" | "scatter" | "table";
 
@@ -31,12 +33,7 @@ function colorAt(index: number): string {
 }
 
 function download(name: string, content: Blob) {
-  const url = URL.createObjectURL(content);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  void saveFile(name, content).catch(() => undefined);
 }
 
 export default function QuantitativePage({
@@ -246,7 +243,7 @@ export default function QuantitativePage({
       const value = row.values[variableId];
       return typeof value === "string" && value.trim() !== "" && !Number.isFinite(Number(value));
     })) {
-      window.alert("일부 셀은 숫자로 변환할 수 없습니다. 값을 먼저 수정하거나 문자형을 유지해 주세요.");
+      notify("일부 셀은 숫자로 변환할 수 없습니다. 값을 먼저 수정하거나 문자형을 유지해 주세요.");
       return;
     }
     updateDataset(activeDataset.id, (dataset) => ({
@@ -269,7 +266,7 @@ export default function QuantitativePage({
   }
 
   function deleteDataset(dataset: QuantitativeDataset) {
-    if (!window.confirm(`「${dataset.name}」분석 데이터셋을 삭제할까요?`)) return;
+    if (!confirmAction(`「${dataset.name}」분석 데이터셋을 삭제할까요?`)) return;
     updateData((workspace) => ({
       ...workspace,
       quantitativeDatasets: workspace.quantitativeDatasets.filter((item) => item.id !== dataset.id),

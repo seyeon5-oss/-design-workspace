@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createEntity, evaluateCandidate } from "./domain";
 import type { ResearchQuestion, WorkspaceData } from "./types";
-import { generateQuestions, getApiKey, type DraftQuestion } from "./ai";
+import { generateQuestions, type DraftQuestion, aiAvailable } from "./ai";
 
 function toQuestion(draft: DraftQuestion, candidateId: string): ResearchQuestion {
   return createEntity({
@@ -32,7 +32,7 @@ export default function AiQuestions({ data, onAdd, onClose }: {
   async function run() {
     const candidate = data.candidates.find((item) => item.id === candidateId);
     if (!candidate) return;
-    if (!getApiKey()) {
+    if (!aiAvailable()) {
       setError("먼저 위쪽 ✨ AI 도우미 → 설정에서 키를 넣어 주세요.");
       return;
     }

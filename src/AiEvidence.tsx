@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createEntity } from "./domain";
 import type { Evidence, WorkspaceData } from "./types";
-import { extractEvidence, getApiKey, type DraftEvidence } from "./ai";
+import { extractEvidence, type DraftEvidence, aiAvailable } from "./ai";
 
 export default function AiEvidence({ data, onAdd, onClose }: {
   data: WorkspaceData;
@@ -19,7 +19,7 @@ export default function AiEvidence({ data, onAdd, onClose }: {
 
   async function run() {
     if (!source) return;
-    if (!getApiKey()) {
+    if (!aiAvailable()) {
       setError("먼저 위쪽 ✨ AI 도우미 → 설정에서 키를 넣어 주세요.");
       return;
     }

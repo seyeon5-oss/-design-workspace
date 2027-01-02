@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { createEntity } from "./domain";
 import type { Source, WorkspaceData } from "./types";
-import { extractSource, getApiKey, type ExtractedSource } from "./ai";
+import { extractSource, type ExtractedSource, aiAvailable } from "./ai";
 
 export default function AiSourceFill({ data, onSave, onClose }: {
   data: WorkspaceData;
@@ -16,7 +16,7 @@ export default function AiSourceFill({ data, onSave, onClose }: {
   const [questionIds, setQuestionIds] = useState<string[]>([]);
 
   async function run() {
-    if (!getApiKey()) {
+    if (!aiAvailable()) {
       setError("먼저 위쪽 ✨ AI 도우미 → 설정에서 키를 넣어 주세요.");
       return;
     }

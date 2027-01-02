@@ -37,6 +37,7 @@ import type {
   SynthesisRelation,
   WorkspaceData,
 } from "./types";
+import { insideClaude, saveFile } from "./claudeHost";
 
 type WorkspaceTab = "problem" | "strategy" | "brief" | "synthesis-report";
 
@@ -99,13 +100,18 @@ function toggleId(ids: string[], id: string, checked: boolean): string[] {
   return checked ? (ids.includes(id) ? ids : [...ids, id]) : ids.filter((item) => item !== id);
 }
 
+function dataUrlToBlob(dataUrl: string): Blob {
+  const [head, body = ""] = dataUrl.split(",");
+  const type = /data:([^;,]+)/.exec(head)?.[1] ?? "application/octet-stream";
+  if (!head.includes(";base64")) return new Blob([decodeURIComponent(body)], { type });
+  const binary = atob(body);
+  const bytes = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) bytes[index] = binary.charCodeAt(index);
+  return new Blob([bytes], { type });
+}
+
 function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = fileName;
-  anchor.click();
-  URL.revokeObjectURL(url);
+  void saveFile(fileName, blob).catch(() => undefined);
 }
 
 function downloadText(value: string, fileName: string, mediaType: string) {
@@ -500,7 +506,8 @@ export default function FinalResearchPage({
         void svgToPngBlob(reportToSvg(bundle)).then((blob) => downloadBlob(blob, `${fileName}.png`)).catch((error: unknown) => {
           setExportError(error instanceof Error ? error.message : "PNG 파일을 만들지 못했습니다.");
         });
-      } else window.print();
+      } else if (insideClaude()) setExportError("Claude 안에서는 인쇄(PDF)가 막혀 있어요. PNG나 Markdown으로 내보낸 뒤 인쇄해 주세요.");
+      else window.print();
     } catch (error) {
       setExportError(error instanceof Error ? error.message : "보고서를 내보내지 못했습니다.");
     }
@@ -754,7 +761,7 @@ export default function FinalResearchPage({
                 <div className="report-attachments">
                   <div className="section-head"><strong>첨부 자료</strong><label className="button small-button">파일 첨부<input className="visually-hidden" type="file" onChange={(event) => void importAttachment(event, section)} /></label></div>
                   {section.attachmentIds.map((id) => data.reportAttachments.find((item) => item.id === id)).filter((item): item is ResearchReportAttachment => Boolean(item)).map((item) => <div className="report-attachment-item" key={item.id}>
-                    <a href={item.dataUrl} download={item.fileName}>{item.fileName}</a><small>{(item.sizeBytes / 1024).toFixed(1)} KiB · 백업 포함</small>
+                    <button type="button" className="text-button" onClick={() => downloadBlob(dataUrlToBlob(item.dataUrl), item.fileName)}>{item.fileName}</button><small>{(item.sizeBytes / 1024).toFixed(1)} KiB · 백업 포함</small>
                     <button type="button" className="text-button danger-text" onClick={() => {
                       const remainingIds = section.attachmentIds.filter((value) => value !== item.id);
                       commit((current) => ({

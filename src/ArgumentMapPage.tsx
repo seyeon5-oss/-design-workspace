@@ -12,6 +12,7 @@ import type {
   ArgumentSourceKind,
   WorkspaceData,
 } from "./types";
+import { confirmAction } from "./dialog";
 
 const NODE_LABELS: Record<ArgumentNodeKind, string> = {
   claim: "주장",
@@ -260,7 +261,7 @@ export default function ArgumentMapPage({
     setSelectedNodeId("");
   }
   function deleteSelectedMap() {
-    if (!map || !window.confirm("논증 맵만 삭제할까요? 연결된 근거·주장·인사이트·공간 검토 기록은 그대로 남아요.")) return;
+    if (!map || !confirmAction("논증 맵만 삭제할까요? 연결된 근거·주장·인사이트·공간 검토 기록은 그대로 남아요.")) return;
     commit(removeArgumentMap(data, map.id));
     setSelectedMapId("");
     setSelectedNodeId("");
