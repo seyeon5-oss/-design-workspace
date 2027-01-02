@@ -71,6 +71,9 @@ export function defaultWorkspace(): WorkspaceData {
     reportSections: [],
     reportAttachments: [],
     reportVersions: [],
+    spaceRooms: [],
+    designConcepts: [],
+    styleReferences: [],
   };
 }
 
@@ -169,6 +172,9 @@ function validateCurrentWorkspace(value: unknown): WorkspaceData {
     "reportSections",
     "reportAttachments",
     "reportVersions",
+    "spaceRooms",
+    "designConcepts",
+    "styleReferences",
   ];
   if (!collections.every((key) => hasEntities(value[key]))) {
     throw new Error("데이터 형식이 올바르지 않습니다. 필수 목록 또는 개체 ID를 확인해 주세요.");
@@ -924,6 +930,9 @@ export function migrateWorkspace(value: unknown): WorkspaceData {
     "reportSections",
     "reportAttachments",
     "reportVersions",
+    "spaceRooms",
+    "designConcepts",
+    "styleReferences",
   ];
   const migrated = {
     ...value,

@@ -515,6 +515,50 @@ export interface ResearchReportVersion extends Entity {
   snapshot: string;
 }
 
+export type SpaceZone = "public" | "semi" | "private" | "service";
+
+export interface SpaceRoom extends Entity {
+  name: string;
+  zone: SpaceZone;
+  area: number | null;
+  capacity: string;
+  activities: string;
+  rationale: string;
+  requirementIds: string[];
+  insightIds: string[];
+  adjacentIds: string[];
+}
+
+export interface DesignConcept extends Entity {
+  title: string;
+  statement: string;
+  insightIds: string[];
+  form: string;
+  material: string;
+  light: string;
+  color: string;
+  critique: string;
+}
+
+export interface PaletteColor {
+  name: string;
+  hex: string;
+}
+
+export interface StyleReference extends Entity {
+  conceptId: string | null;
+  title: string;
+  designer: string;
+  location: string;
+  year: string;
+  url: string;
+  verified: boolean;
+  whyRelevant: string;
+  differences: string;
+  materials: string[];
+  palette: PaletteColor[];
+}
+
 export interface WorkspaceData {
   schemaVersion: number;
   criteria: EvaluationCriterion[];
@@ -558,6 +602,9 @@ export interface WorkspaceData {
   reportSections: ResearchReportSection[];
   reportAttachments: ResearchReportAttachment[];
   reportVersions: ResearchReportVersion[];
+  spaceRooms: SpaceRoom[];
+  designConcepts: DesignConcept[];
+  styleReferences: StyleReference[];
 }
 
 export interface BackupFile {

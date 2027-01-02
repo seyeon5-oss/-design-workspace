@@ -23,6 +23,7 @@ import AiQuestions from "./AiQuestions";
 import AiSourceFill from "./AiSourceFill";
 import AiEvidence from "./AiEvidence";
 import AiStagePanel from "./AiStagePanel";
+import SpacePage from "./SpacePage";
 import { reviewClaim, reviewSource, scoreCandidate, sourceReviewText, type ClaimReview, aiAvailable } from "./ai";
 import { loadWorkspace, saveWorkspace, storageMode } from "./storage";
 import HomePage, { GlobalSearch, GlossaryList, StepNav, TaskGuide } from "./HomePage";
@@ -570,6 +571,7 @@ function App() {
             {module === "logic" && <LogicReviewPage data={data} updateData={updateData} isExample={isExample} />}
             {module === "counterarguments" && <CounterargumentPage data={data} updateData={updateData} isExample={isExample} />}
             {module === "final-research" && <FinalResearchPage data={data} updateData={updateData} isExample={isExample} />}
+            {(module === "program" || module === "concept" || module === "style") && <SpacePage module={module} data={data} updateData={updateData} isExample={isExample} />}
             {module !== "home" && <StepNav module={module} onGo={chooseModule} />}
           </section>
           {(["issues", "questions", "sources", "evidence"] as Module[]).includes(module) && (
