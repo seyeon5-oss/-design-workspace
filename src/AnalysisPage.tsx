@@ -16,6 +16,7 @@ import type {
   SpatialOpportunity,
   WorkspaceData,
 } from "./types";
+import { confirmAction } from "./dialog";
 
 type Section = "affinity" | "causes" | "insights" | "spatial";
 type EvidenceLinkRelation = InsightEvidenceLink["relation"];
@@ -404,7 +405,7 @@ function AffinityPanel({ data, commit, history, isExample, navigateToSource, nav
     <div className="analysis-edit-panel">
       {selectedGroup && <form className="analysis-panel" onSubmit={editGroup}>
         <div className="section-head"><div><h2>그룹 · 하위 범주 편집</h2></div><button type="button" className="text-button danger-text" onClick={() => {
-          if (!window.confirm("그룹을 지울까요? 근거 카드는 보존하고 상위 그룹으로 이동합니다.")) return;
+          if (!confirmAction("그룹을 지울까요? 근거 카드는 보존하고 상위 그룹으로 이동합니다.")) return;
           const parentId = selectedGroup.parentId;
           commit({
             ...data,
@@ -711,7 +712,7 @@ function InsightPanel({ data, commit, history, isExample, navigateToSource, navi
       <InsightConnections data={data} insight={insight} links={links} history={history} navigateToSource={navigateToSource} navigateToQualResponse={navigateToQualResponse} />
       {!isExample && !creating && !editing && <button className="button" type="button" onClick={() => setEditing(true)}>인사이트 수정</button>}
       {!isExample && <button className="button danger-text" type="button" onClick={() => {
-        if (!window.confirm("인사이트와 이 인사이트의 근거 연결을 삭제할까요? 원본 자료와 근거는 삭제되지 않습니다.")) return;
+        if (!confirmAction("인사이트와 이 인사이트의 근거 연결을 삭제할까요? 원본 자료와 근거는 삭제되지 않습니다.")) return;
         commit({ ...data, insights: data.insights.filter((item) => item.id !== insight.id), insightEvidenceLinks: data.insightEvidenceLinks.filter((item) => item.insightId !== insight.id), spatialOpportunities: data.spatialOpportunities.filter((item) => item.insightId !== insight.id) });
         setSelectedId("");
       }}>인사이트 삭제</button>}

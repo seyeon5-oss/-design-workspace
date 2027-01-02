@@ -2,9 +2,10 @@ import { Fragment, useState, type ReactNode } from "react";
 import { createEntity } from "./domain";
 import type {
   AffinityCard, AffinityGroup, CauseEdge, CauseNode, CauseNodeKind, CauseRelation, Insight, InsightEvidenceLink,
-  QualitativeCode, QualitativeCodeCategory, SpatialOpportunity, WorkspaceData,
+  Counterargument, CounterargumentImpact, QualitativeCode, QualitativeCodeCategory, SpatialOpportunity, WorkspaceData,
 } from "./types";
-import { CRITIC, aiJson, asIndexes, asList, asText, getApiKey } from "./ai";
+import { CRITIC, aiJson, aiJsonWithLinks, asIndexes, asList, asText, aiAvailable } from "./ai";
+import { insideClaude } from "./claudeHost";
 import { NODE_LABELS, RELATION_LABELS } from "./AnalysisPage";
 
 type Line = [string, string];
@@ -17,8 +18,8 @@ interface Draft {
   payload?: unknown;
 }
 
-type AiModule = "quantitative" | "qualitative" | "affinity" | "causes" | "insights" | "spatial" | "cases";
-export const AI_STAGE_MODULES: string[] = ["quantitative", "qualitative", "affinity", "causes", "insights", "spatial", "cases"];
+type AiModule = "quantitative" | "qualitative" | "affinity" | "causes" | "insights" | "spatial" | "cases" | "counterarguments" | "logic" | "final-research";
+export const AI_STAGE_MODULES: string[] = ["quantitative", "qualitative", "affinity", "causes", "insights", "spatial", "cases", "counterarguments", "logic", "final-research"];
 
 const NOW = () => new Date().toISOString();
 
@@ -31,6 +32,22 @@ function evidenceList(data: WorkspaceData, limit = 60) {
 
 function problemLine(data: WorkspaceData) {
   return data.candidates.length ? `학생의 사회문제: ${data.candidates.map((item) => item.title).join(", ")}` : "";
+}
+
+function researchSummary(data: WorkspaceData) {
+  const part = (label: string, items: string[], limit = 12) => items.length ? `${label} ${items.length}개:\n${items.slice(0, limit).map((item, index) => `${index + 1}. ${item}`).join("\n")}` : `${label}: 없음`;
+  return [
+    problemLine(data),
+    part("조사 질문", data.questions.map((item) => item.title)),
+    part("자료", data.sources.map((item) => `${item.title} (${item.type}, ${item.verification === "unchecked" ? "미확인" : "확인함"})`), 15),
+    part("근거", data.evidence.map((item) => item.excerpt.slice(0, 80)), 20),
+    part("주장", data.claims.map((item) => `[${item.type}] ${item.text}`)),
+    part("인사이트", data.insights.map((item) => `${item.title}: ${item.interpretation.slice(0, 80)}`)),
+    part("공간 기회", data.spatialOpportunities.map((item) => `${item.problemSpace} → ${item.potentialPrograms}`.slice(0, 100))),
+    part("사례", data.caseStudies.map((item) => item.title)),
+    part("반론", data.counterarguments.map((item) => `${item.targetClaim.slice(0, 50)} ← ${item.alternativeCause || item.stakeholderPerspective}`.slice(0, 110))),
+    part("최종 문제 정의", data.finalProblemDefinitions.map((item) => JSON.stringify(item).slice(0, 200)), 3),
+  ].filter(Boolean).join("\n\n");
 }
 
 function DraftPanel({ title, hint, controls, runLabel, canRun, emptyNote, run, saveLabel, onSave, saveAllLabel, onSaveAll }: {
@@ -54,7 +71,7 @@ function DraftPanel({ title, hint, controls, runLabel, canRun, emptyNote, run, s
   const [allDone, setAllDone] = useState(false);
 
   async function go() {
-    if (!getApiKey()) {
+    if (!aiAvailable()) {
       setError("먼저 위쪽 ✨ AI 도우미 → 설정에서 키를 넣어 주세요.");
       return;
     }
@@ -323,6 +340,71 @@ export default function AiStagePanel({ module, data, updateData, isExample }: {
           nonSpatialNeeds: get("공간으로 안 되는 것"), potentialPrograms: get("프로그램"), expectedEffects: get("기대 효과"), validationMethod: get("확인 방법"), limitations: draft.critique ? `[AI 비판] ${draft.critique}` : "",
         });
         updateData((current) => ({ ...current, spatialOpportunities: [...current.spatialOpportunities, item] }));
+      }} />;
+  }
+
+  if (m === "counterarguments") {
+    const claim = data.claims.find((item) => item.id === caseId) ?? data.claims[0];
+    const search = insideClaude();
+    return <DraftPanel key={m} title={search ? "AI 반론 찾기 (웹 검색)" : "AI 반론 찾기"} hint={search ? "주장에 맞서는 실제 자료를 웹에서 찾아 반론을 만들어요. 출처 주소가 붙고, 원문은 직접 확인해야 해요." : "주장에 맞설 수 있는 반론을 만들어요. 웹 검색이 없어서 출처 없이 '확인할 것'만 적어요."}
+      canRun={!!claim} emptyNote={<>먼저 주장 정리에서 주장을 하나 만들어 주세요.</>} runLabel={search ? "웹에서 반론 찾기 (1분쯤)" : "반론 만들기"}
+      controls={<label className="field"><span>주장</span><select value={claim?.id ?? ""} onChange={(event) => setCaseId(event.target.value)}>{data.claims.map((item) => <option key={item.id} value={item.id}>{item.text.slice(0, 60)}</option>)}</select></label>}
+      run={async () => {
+        if (!claim) return [];
+        const { value, links } = await aiJsonWithLinks([CRITIC, problemLine(data), `학생의 주장: ${claim.text}`,
+          search ? "웹 검색으로 이 주장에 반대되거나 약하게 만드는 실제 자료(통계, 연구, 기사, 실패 사례)를 찾아. 찾은 자료만 근거로 써. 지어내지 마." : "이 주장에 반대되는 관점을 생각해. 실제 자료를 모르면 모른다고 쓰고, 확인할 자료 종류만 적어.",
+          "반론을 최대 3개. stakeholder: 다르게 볼 이해관계자의 시각, alternativeCause: 다른 원인일 가능성, nonSpatial: 공간이 아닌 방법(제도·운영·돈)으로 더 잘 풀릴 가능성, conditions: 학생 주장이 맞으려면 필요한 조건, impact: low|moderate|high (주장을 얼마나 흔드는지), sources: 근거가 된 자료의 제목과 https 주소(검색에서 실제로 연 것만).",
+          '아래 JSON 배열만 출력: [{"title":"반론 한 줄","stakeholder":"","alternativeCause":"","nonSpatial":"","conditions":"","impact":"moderate","sources":[{"title":"","url":"https://"}]}]'].filter(Boolean).join("\n"), "array", search);
+        const real = links.map((link) => link.url);
+        return (value as Record<string, unknown>[]).map((item) => {
+          const sources = (Array.isArray(item.sources) ? item.sources : []).map((source) => source && typeof source === "object" ? source as Record<string, unknown> : {}).map((source) => ({ title: asText(source.title), url: asText(source.url) })).filter((source) => /^https:\/\//.test(source.url));
+          const checked = sources.map((source) => `${source.title} ${source.url}${real.some((url) => url.split("#")[0].replace(/\/$/, "") === source.url.split("#")[0].replace(/\/$/, "")) ? "" : " (⚠ 검색 결과에서 확인 안 됨)"}`);
+          const impact = (["low", "moderate", "high"] as CounterargumentImpact[]).find((value) => value === asText(item.impact)) ?? "unknown";
+          return { heading: asText(item.title), badge: { low: "영향 작음", moderate: "영향 중간", high: "영향 큼", unknown: "영향 모름" }[impact],
+            lines: [["이해관계자 시각", asText(item.stakeholder)], ["다른 원인", asText(item.alternativeCause)], ["공간 아닌 해법", asText(item.nonSpatial)], ["주장이 맞을 조건", asText(item.conditions)]] as Line[],
+            bullets: [["근거 자료", checked]] as [string, string[]][], payload: { impact, sources: checked } };
+        }).filter((draft) => draft.heading);
+      }}
+      saveLabel="반론으로 저장"
+      onSave={(draft) => {
+        if (!claim) return;
+        const get = (label: string) => draft.lines.find(([name]) => name === label)?.[1] ?? "";
+        const info = draft.payload as { impact: CounterargumentImpact; sources: string[] };
+        const item = createEntity<Omit<Counterargument, "id" | "createdAt" | "updatedAt">>({
+          claimId: claim.id, targetClaim: claim.text, designProposal: "", opposingEvidenceIds: [], stakeholderPerspective: `${draft.heading}\n${get("이해관계자 시각")}`.trim(),
+          alternativeCause: get("다른 원인"), nonSpatialSolution: get("공간 아닌 해법"), caseStudyIds: [], applicableConditions: get("주장이 맞을 조건"), reviewStatus: "unreviewed",
+          verificationNeeds: ["[AI 제안] 원문을 열어 확인하세요.", ...info.sources].join("\n"), impact: info.impact,
+        });
+        updateData((current) => ({ ...current, counterarguments: [...current.counterarguments, item] }));
+      }} />;
+  }
+
+  if (m === "logic") {
+    return <DraftPanel key={m} title="AI 전체 논리 점검" hint="문제 → 근거 → 인사이트 → 공간 제안이 끊기지 않고 이어지는지, 심사위원처럼 약한 고리를 찾아요. 저장되지 않고 보기만 해요."
+      canRun={data.claims.length + data.insights.length > 0} emptyNote={<>주장이나 인사이트가 하나 이상 있어야 점검할 수 있어요.</>} runLabel="점검하기"
+      run={async () => {
+        const raw = await aiJson([CRITIC, "학생의 리서치 전체:", researchSummary(data),
+          "문제 정의 → 근거 → 인사이트 → 공간 제안 흐름을 점검해. links: 각 연결 고리(예: '근거 → 인사이트')마다 status(strong|weak|missing)와 이유. gaps: 근거 없이 건너뛴 곳 최대 4개(구체적인 주장 이름을 들어서). fixes: 가장 먼저 고칠 것 3개(할 일 형태로). verdict: 지금 상태 한 줄 평가.",
+          '아래 JSON만 출력: {"verdict":"","links":[{"name":"근거 → 인사이트","status":"weak","reason":""}],"gaps":[""],"fixes":[""]}'].join("\n"), "object") as Record<string, unknown>;
+        const links = (Array.isArray(raw.links) ? raw.links : []).map((link) => link && typeof link === "object" ? link as Record<string, unknown> : {});
+        const mark = (status: string) => status === "strong" ? "✓ 튼튼함" : status === "missing" ? "✕ 없음" : "△ 약함";
+        return [{ heading: asText(raw.verdict) || "점검 결과", lines: links.map((link) => [asText(link.name) || "연결", `${mark(asText(link.status))} — ${asText(link.reason)}`]) as Line[],
+          bullets: [["건너뛴 곳", asList(raw.gaps)], ["먼저 고칠 것", asList(raw.fixes)]] }];
+      }} />;
+  }
+
+  if (m === "final-research") {
+    return <DraftPanel key={m} title="AI 심사 리허설" hint="졸업작품 중간·최종 심사처럼 날카로운 질문을 던지고, 약점과 3분 발표 흐름을 제안해요. 보기만 하고 저장되지 않아요."
+      canRun={data.claims.length + data.insights.length + data.finalProblemDefinitions.length > 0} emptyNote={<>주장·인사이트·최종 문제 정의 중 하나는 있어야 해요.</>} runLabel="리허설 시작"
+      run={async () => {
+        const raw = await aiJson([CRITIC, "너는 실내디자인 졸업작품 심사위원이야. 칭찬하지 말고 실제 심사처럼 물어.", "학생의 리서치 전체:", researchSummary(data),
+          "questions: 심사위원이 던질 질문 6개. 각각 why(왜 이 질문이 나오는지, 학생 자료의 어느 부분 때문인지)와 answerHint(답할 때 써야 할 근거, 지금 자료에 없으면 '자료 없음 — 준비 필요'). weaknesses: 가장 공격받을 약점 3개. talk: 3분 발표 흐름 5단계(각 단계 몇 초, 무엇을 보여줄지).",
+          '아래 JSON만 출력: {"questions":[{"q":"","why":"","answerHint":""}],"weaknesses":[""],"talk":[""]}'].join("\n"), "object") as Record<string, unknown>;
+        const questions = (Array.isArray(raw.questions) ? raw.questions : []).map((item) => item && typeof item === "object" ? item as Record<string, unknown> : {});
+        return [
+          ...questions.map((item, index) => ({ heading: asText(item.q), badge: `질문 ${index + 1}`, lines: [["왜 나오나", asText(item.why)], ["답할 근거", asText(item.answerHint)]] as Line[] })).filter((draft) => draft.heading),
+          { heading: "약점과 발표 흐름", lines: [], bullets: [["공격받을 약점", asList(raw.weaknesses)], ["3분 발표 흐름", asList(raw.talk)]] as [string, string[]][] },
+        ];
       }} />;
   }
 

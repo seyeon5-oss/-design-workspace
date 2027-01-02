@@ -1,15 +1,11 @@
 import { useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject, type WheelEvent } from "react";
+import { saveFile } from "./claudeHost";
 
 export type BoardTarget = { id: string; x: number; y: number };
 export type BoardDrag = BoardTarget & { pointerX: number; pointerY: number };
 
 function download(name: string, blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  void saveFile(name, blob).catch(() => undefined);
 }
 
 function CanvasToolbar({

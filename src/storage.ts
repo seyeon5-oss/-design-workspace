@@ -1,6 +1,10 @@
 import { migrateWorkspace, validateWorkspace } from "./domain";
 import { defaultWorkspace } from "./domain";
 import type { WorkspaceData } from "./types";
+import { cloudLoad, cloudSave, insideClaude } from "./claudeHost";
+
+// "cloud": Claude 계정에 저장, "local": 이 브라우저에만 저장, "offline": Claude 안이지만 클라우드를 못 읽어서 이 브라우저에만 임시 저장
+export let storageMode: "cloud" | "local" | "offline" = "local";
 
 const DATABASE_NAME = "research-workspace";
 const STORE_NAME = "workspace";
@@ -22,7 +26,7 @@ function openDatabase(): Promise<IDBDatabase> {
   });
 }
 
-export async function loadWorkspace(): Promise<WorkspaceData> {
+async function loadLocal(): Promise<WorkspaceData> {
   const db = await openDatabase();
   try {
     const value = await new Promise<unknown>((resolve, reject) => {
@@ -52,8 +56,7 @@ export async function loadWorkspace(): Promise<WorkspaceData> {
   }
 }
 
-export async function saveWorkspace(data: WorkspaceData): Promise<void> {
-  const validated = validateWorkspace(data);
+async function saveLocal(validated: WorkspaceData): Promise<void> {
   const db = await openDatabase();
   try {
     await new Promise<void>((resolve, reject) => {
@@ -66,4 +69,40 @@ export async function saveWorkspace(data: WorkspaceData): Promise<void> {
   } finally {
     db.close();
   }
+}
+
+export async function loadWorkspace(): Promise<WorkspaceData> {
+  if (!insideClaude()) {
+    storageMode = "local";
+    return loadLocal();
+  }
+  const cloud = await cloudLoad();
+  if (cloud.status === "found") {
+    storageMode = "cloud";
+    return migrateWorkspace(JSON.parse(cloud.json));
+  }
+  if (cloud.status === "empty") {
+    storageMode = "cloud";
+    try {
+      return await loadLocal();
+    } catch {
+      return defaultWorkspace();
+    }
+  }
+  storageMode = "offline";
+  try {
+    return await loadLocal();
+  } catch {
+    return defaultWorkspace();
+  }
+}
+
+export async function saveWorkspace(data: WorkspaceData): Promise<void> {
+  const validated = validateWorkspace(data);
+  if (storageMode === "cloud") {
+    await cloudSave(JSON.stringify(validated));
+    await saveLocal(validated).catch(() => undefined);
+    return;
+  }
+  await saveLocal(validated);
 }

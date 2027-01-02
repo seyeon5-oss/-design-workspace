@@ -8,6 +8,7 @@ import type {
   QualitativeStudy,
   WorkspaceData,
 } from "./types";
+import { confirmAction } from "./dialog";
 
 const CATEGORY_LABELS: Record<QualitativeCodeCategory, string> = {
   behavior: "행동",
@@ -296,7 +297,7 @@ export default function QualitativePage({
   }
 
   function deleteStudy() {
-    if (!study || !window.confirm("정성 분석 기록을 삭제할까요? 이미 등록한 근거는 그대로 남고, 원본 응답 연결만 해제됩니다.")) return;
+    if (!study || !confirmAction("정성 분석 기록을 삭제할까요? 이미 등록한 근거는 그대로 남고, 원본 응답 연결만 해제됩니다.")) return;
     commitData((current) => removeQualitativeStudy(current, study.id));
     setActiveStudyId("");
   }

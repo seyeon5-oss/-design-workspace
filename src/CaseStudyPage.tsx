@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createEntity, removeCaseStudy } from "./domain";
 import { evaluateCaseComparison } from "./phaseThree";
 import type { CaseComparisonCriterion, CaseStudy, CaseStudyAsset, WorkspaceData } from "./types";
+import { confirmAction } from "./dialog";
+import { saveFile } from "./claudeHost";
 
 type CaseDraft = Omit<CaseStudy, "id" | "createdAt" | "updatedAt">;
 
@@ -60,12 +62,7 @@ function csvCell(value: string | number | null | undefined): string {
 }
 
 function downloadCsv(name: string, content: string) {
-  const url = URL.createObjectURL(new Blob(["\uFEFF", content], { type: "text/csv;charset=utf-8" }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  anchor.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  void saveFile(name, new Blob(["\uFEFF", content], { type: "text/csv;charset=utf-8" })).catch(() => undefined);
 }
 
 function readImage(file: File, caseStudyId: string, kind: CaseStudyAsset["kind"]): Promise<CaseStudyAsset> {
@@ -228,7 +225,7 @@ export default function CaseStudyPage({
   }
 
   function deleteCase(item: CaseStudy) {
-    if (!window.confirm(`「${item.title}」사례와 첨부 이미지를 삭제할까요?`)) return;
+    if (!confirmAction(`「${item.title}」사례와 첨부 이미지를 삭제할까요?`)) return;
     updateData((current) => removeCaseStudy(current, item.id));
     setSelectedId("");
     setEditing(false);
