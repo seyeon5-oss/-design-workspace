@@ -492,7 +492,7 @@ function App() {
                 </button>;
               })}
             </div>}
-            {module !== "home" && <TaskGuide module={module} data={data} isExample={isExample} onStart={() => startFirstEntry(module)} />}
+            {module !== "home" && !(["program", "concept", "style"].includes(module) && !isExample) && <TaskGuide module={module} data={data} isExample={isExample} onStart={() => startFirstEntry(module)} />}
             {module !== "home" && <AiStagePanel key={module} module={module} data={data} updateData={updateData} isExample={isExample} />}
             {module === "issues" && (
               <IssuePage
@@ -571,7 +571,7 @@ function App() {
             {module === "logic" && <LogicReviewPage data={data} updateData={updateData} isExample={isExample} />}
             {module === "counterarguments" && <CounterargumentPage data={data} updateData={updateData} isExample={isExample} />}
             {module === "final-research" && <FinalResearchPage data={data} updateData={updateData} isExample={isExample} />}
-            {(module === "program" || module === "concept" || module === "style") && <SpacePage module={module} data={data} updateData={updateData} isExample={isExample} />}
+            {(module === "program" || module === "concept" || module === "style") && <SpacePage module={module} data={data} updateData={updateData} isExample={isExample} onGo={chooseModule} />}
             {module !== "home" && <StepNav module={module} onGo={chooseModule} />}
           </section>
           {(["issues", "questions", "sources", "evidence"] as Module[]).includes(module) && (

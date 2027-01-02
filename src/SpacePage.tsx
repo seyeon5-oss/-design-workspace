@@ -8,6 +8,7 @@ import { svgToPngBlob } from "./reportExport";
 import { confirmAction } from "./dialog";
 
 type Update = (updater: (current: WorkspaceData) => WorkspaceData) => void;
+type Go = (module: "program" | "concept" | "style") => void;
 const NOW = () => new Date().toISOString();
 
 const ZONES: Record<SpaceZone, { label: string; color: string }> = {
@@ -23,6 +24,33 @@ function esc(value: string) {
 
 function Heading({ index, eyebrow, title, text, count, unit }: { index: string; eyebrow: string; title: string; text: string; count: number; unit: string }) {
   return <div className="page-heading"><div className="heading-index">{index}</div><div className="heading-main"><div className="eyebrow">{eyebrow}</div><h1>{title}</h1><p>{text}</p></div><div className="heading-count"><strong>{String(count).padStart(2, "0")}</strong><span>{unit}</span></div></div>;
+}
+
+interface Step { label: string; done: boolean; hint: string; action?: { label: string; run: () => void } }
+
+function Steps({ steps }: { steps: Step[] }) {
+  const current = steps.findIndex((step) => !step.done);
+  const now = current === -1 ? steps.length - 1 : current;
+  const step = steps[now];
+  return (
+    <section className="space-steps" aria-label="이 화면 순서">
+      <ol>
+        {steps.map((item, index) => <li key={item.label} className={item.done ? "done" : index === now ? "now" : ""}>
+          <span className="step-num">{item.done ? "✓" : index + 1}</span><span>{item.label}</span>
+        </li>)}
+      </ol>
+      <div className="space-steps-now">
+        <p><b>지금 할 일</b> {current === -1 ? "다 했어요! " : ""}{step.hint}</p>
+        {step.action && <button className="button primary" onClick={step.action.run}>{step.action.label}</button>}
+      </div>
+    </section>
+  );
+}
+
+function openAi() {
+  const button = document.querySelector<HTMLButtonElement>(".ai-entry-row .ai-open");
+  if (button) { button.click(); window.setTimeout(() => document.querySelector(".ai-question-box")?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); }
+  else document.querySelector(".ai-question-box")?.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function pick(list: string[], id: string, on: boolean) {
@@ -73,11 +101,20 @@ function BubbleDiagram({ rooms }: { rooms: SpaceRoom[] }) {
   );
 }
 
-function ProgramPage({ data, updateData, isExample }: { data: WorkspaceData; updateData: Update; isExample: boolean }) {
+function ProgramPage({ data, updateData, isExample, onGo }: { data: WorkspaceData; updateData: Update; isExample: boolean; onGo: Go }) {
   const [selectedId, setSelectedId] = useState("");
   const rooms = data.spaceRooms;
   const selected = rooms.find((room) => room.id === selectedId) ?? rooms[0];
   const total = rooms.reduce((sum, room) => sum + (room.area ?? 0), 0);
+  const weak = (room: SpaceRoom) => room.area === null || (!room.insightIds.length && !room.requirementIds.length);
+  const firstWeak = rooms.find(weak);
+  const steps: Step[] = [
+    data.briefRequirements.length + data.spatialOpportunities.length + data.insights.length > 0
+      ? { label: "실 목록 만들기", done: rooms.length > 0, hint: "AI에게 실 목록 초안을 받아요. 버튼을 누르고 → '초안 만들기' → 마음에 들면 '모두 추가'.", action: { label: "✨ AI 초안 받기", run: openAi } }
+      : { label: "실 목록 만들기", done: rooms.length > 0, hint: "AI 초안은 인사이트나 공간 기회가 있어야 받을 수 있어요. 지금은 '＋ 실 추가'로 직접 적거나, 분석하기 → 인사이트부터 만들어요.", action: { label: "＋ 실 직접 추가", run: add } },
+    { label: "면적·근거 채우기", done: rooms.length > 0 && !firstWeak, hint: `⚠ 표시된 실${firstWeak ? `(${firstWeak.name})` : ""}을 눌러 면적을 넣고, 근거 인사이트에 체크해요.`, action: firstWeak ? { label: `'${firstWeak.name}' 고치기`, run: () => { setSelectedId(firstWeak.id); window.setTimeout(() => document.querySelector(".space-detail")?.scrollIntoView({ behavior: "smooth" }), 50); } } : undefined },
+    { label: "콘셉트로 넘어가기", done: false, hint: "실이 정리됐으면 콘셉트를 만들어요.", action: { label: "콘셉트 · 모티브로 →", run: () => onGo("concept") } },
+  ];
 
   function patch(id: string, change: Partial<SpaceRoom>) {
     updateData((current) => ({ ...current, spaceRooms: current.spaceRooms.map((room) => room.id === id ? { ...room, ...change, updatedAt: NOW() } : room) }));
@@ -102,6 +139,7 @@ function ProgramPage({ data, updateData, isExample }: { data: WorkspaceData; upd
 
   return <>
     <Heading index="16" eyebrow="공간 프로그램" title="필요한 실과 면적을 근거와 함께 정해요" text="실마다 왜 필요한지(근거 인사이트·브리프)를 남겨야 심사에서 '이 실은 왜 있냐'에 답할 수 있어요." count={rooms.length} unit="개 실" />
+    {!isExample && <Steps steps={steps} />}
     {!isExample && <DraftPanel title="AI 공간 프로그램 초안" hint="브리프 요구사항·공간 기회·인사이트를 보고 실 목록, 면적, 인접 관계를 제안해요. 면적은 법규·인체치수로 꼭 다시 확인하세요."
       canRun={data.briefRequirements.length + data.spatialOpportunities.length + data.insights.length > 0} emptyNote={<>브리프 요구사항, 공간 기회, 인사이트 중 하나는 있어야 해요.</>} runLabel="초안 만들기"
       run={async () => {
@@ -143,10 +181,10 @@ function ProgramPage({ data, updateData, isExample }: { data: WorkspaceData; upd
       <section className="analysis-panel">
         <div className="section-head"><div><h2>실 목록</h2></div><span className="count-chip">{rooms.length}</span></div>
         {rooms.length ? <div className="counterargument-list">{rooms.map((room) => <button key={room.id} className={`counterargument-item ${selected?.id === room.id ? "selected" : ""}`} onClick={() => setSelectedId(room.id)}>
-          <strong>{room.name}</strong><span>{ZONES[room.zone].label} · {room.area ?? "?"}㎡ · {room.capacity || "인원 미입력"}</span><small>근거 인사이트 {room.insightIds.length}개 · 인접 {room.adjacentIds.length}개</small>
+          <strong>{weak(room) ? "⚠ " : ""}{room.name}</strong><span>{ZONES[room.zone].label} · {room.area ?? "?"}㎡ · {room.capacity || "인원 미입력"}</span><small>근거 인사이트 {room.insightIds.length}개 · 인접 {room.adjacentIds.length}개</small>
         </button>)}</div> : <p className="small-empty">아직 실이 없어요. AI 초안을 받거나 직접 추가해 주세요.</p>}
       </section>
-      {selected && <section className="analysis-panel">
+      {selected && <section className="analysis-panel space-detail">
         <div className="section-head"><div><h2>{selected.name}</h2></div>{!isExample && <button className="text-button danger-text" onClick={() => remove(selected)}>삭제</button>}</div>
         <fieldset disabled={isExample} className="space-form">
           <label className="field"><span>실 이름</span><input value={selected.name} onChange={(event) => patch(selected.id, { name: event.target.value })} /></label>
@@ -167,10 +205,16 @@ function ProgramPage({ data, updateData, isExample }: { data: WorkspaceData; upd
 
 // ---------------- 콘셉트 · 모티브 ----------------
 
-function ConceptPage({ data, updateData, isExample }: { data: WorkspaceData; updateData: Update; isExample: boolean }) {
+function ConceptPage({ data, updateData, isExample, onGo }: { data: WorkspaceData; updateData: Update; isExample: boolean; onGo: Go }) {
   const [selectedId, setSelectedId] = useState("");
   const concepts = data.designConcepts;
   const selected = concepts.find((item) => item.id === selectedId) ?? concepts[0];
+  const complete = (item: DesignConcept) => !!(item.statement && item.form && item.material && item.light && item.color && item.insightIds.length);
+  const steps: Step[] = [
+    { label: "콘셉트 후보 받기", done: concepts.length > 0, hint: data.insights.length ? "AI가 인사이트를 보고 콘셉트 3개를 제안해요. 마음에 드는 것만 '콘셉트로 저장'." : "인사이트가 없어요. 분석하기 → 인사이트를 먼저 만들어요.", action: data.insights.length ? { label: "✨ AI 콘셉트 받기", run: openAi } : undefined },
+    { label: "하나 골라 채우기", done: concepts.some(complete), hint: "콘셉트 하나를 눌러 문장·형태·재료·빛·색·출발 인사이트를 모두 채워요. 비판에 적힌 약한 고리도 고쳐요.", action: selected && !complete(selected) ? { label: `'${selected.title}' 채우기`, run: () => document.querySelector(".space-detail")?.scrollIntoView({ behavior: "smooth" }) } : undefined },
+    { label: "스타일로 넘어가기", done: false, hint: "콘셉트가 정해졌으면 레퍼런스를 찾아요.", action: { label: "스타일 · 무드보드로 →", run: () => onGo("style") } },
+  ];
   function patch(id: string, change: Partial<DesignConcept>) {
     updateData((current) => ({ ...current, designConcepts: current.designConcepts.map((item) => item.id === id ? { ...item, ...change, updatedAt: NOW() } : item) }));
   }
@@ -187,6 +231,7 @@ function ConceptPage({ data, updateData, isExample }: { data: WorkspaceData; upd
 
   return <>
     <Heading index="17" eyebrow="콘셉트 · 모티브" title="인사이트에서 콘셉트를, 콘셉트에서 형태·재료·빛·색을" text="'따뜻한', '연결' 같은 말만으로는 콘셉트가 아니에요. 어떤 인사이트에서 나왔고, 공간에서 무엇으로 보이는지 이어져야 해요." count={concepts.length} unit="개 콘셉트" />
+    {!isExample && <Steps steps={steps} />}
     {!isExample && <DraftPanel title="AI 콘셉트 제안" hint="인사이트를 보고 서로 다른 방향의 콘셉트 3개를 제안해요. 인사이트와 모티브 사이가 억지로 이어진 곳은 비판으로 알려 줘요."
       canRun={data.insights.length > 0} emptyNote={<>분석하기 → 인사이트를 먼저 하나 이상 만들어 주세요.</>} runLabel="콘셉트 제안받기"
       run={async () => {
@@ -212,10 +257,10 @@ function ConceptPage({ data, updateData, isExample }: { data: WorkspaceData; upd
       <section className="analysis-panel">
         <div className="section-head"><div><h2>콘셉트 목록</h2></div><span className="count-chip">{concepts.length}</span></div>
         {concepts.length ? <div className="counterargument-list">{concepts.map((item) => <button key={item.id} className={`counterargument-item ${selected?.id === item.id ? "selected" : ""}`} onClick={() => setSelectedId(item.id)}>
-          <strong>{item.title}</strong><span>{item.statement.slice(0, 60) || "콘셉트 문장 미입력"}</span><small>근거 인사이트 {item.insightIds.length}개 · 레퍼런스 {data.styleReferences.filter((ref) => ref.conceptId === item.id).length}개</small>
+          <strong>{complete(item) ? "" : "⚠ "}{item.title}</strong><span>{item.statement.slice(0, 60) || "콘셉트 문장 미입력"}</span><small>근거 인사이트 {item.insightIds.length}개 · 레퍼런스 {data.styleReferences.filter((ref) => ref.conceptId === item.id).length}개</small>
         </button>)}</div> : <p className="small-empty">아직 콘셉트가 없어요.</p>}
       </section>
-      {selected && <section className="analysis-panel">
+      {selected && <section className="analysis-panel space-detail">
         <div className="section-head"><div><h2>{selected.title}</h2></div>{!isExample && <button className="text-button danger-text" onClick={() => remove(selected)}>삭제</button>}</div>
         <fieldset disabled={isExample} className="space-form">
           <label className="field"><span>콘셉트 이름</span><input value={selected.title} onChange={(event) => patch(selected.id, { title: event.target.value })} /></label>
@@ -279,12 +324,17 @@ function moodboardSvg(concept: DesignConcept | undefined, refs: StyleReference[]
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="860" viewBox="0 0 ${width} 860" font-family="Pretendard, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif">${parts.join("")}</svg>`;
 }
 
-function StylePage({ data, updateData, isExample }: { data: WorkspaceData; updateData: Update; isExample: boolean }) {
+function StylePage({ data, updateData, isExample, onGo }: { data: WorkspaceData; updateData: Update; isExample: boolean; onGo: Go }) {
   const [conceptId, setConceptId] = useState("");
   const concept = data.designConcepts.find((item) => item.id === conceptId) ?? data.designConcepts[0];
   const refs = data.styleReferences.filter((ref) => (concept ? ref.conceptId === concept.id : true));
   const search = insideClaude();
   const svg = moodboardSvg(concept, refs);
+  const steps: Step[] = [
+    { label: "콘셉트 고르기", done: !!concept, hint: "콘셉트가 없어요. 콘셉트 · 모티브에서 먼저 만들어요.", action: { label: "← 콘셉트 만들러 가기", run: () => onGo("concept") } },
+    { label: "레퍼런스 3개 저장", done: refs.length >= 3, hint: `AI가 웹에서 실제 프로젝트를 찾아요. ✓ 주소 확인된 것 중 골라 '레퍼런스로 저장'. (지금 ${refs.length}개)`, action: { label: "✨ 레퍼런스 찾기", run: openAi } },
+    { label: "색 고치고 무드보드 저장", done: false, hint: "원문 링크로 사진을 보고, 아래 레퍼런스의 색 칸을 눌러 고친 뒤 무드보드를 PNG로 저장해요.", action: { label: "무드보드 보기", run: () => document.querySelector(".moodboard")?.scrollIntoView({ behavior: "smooth" }) } },
+  ];
 
   function patch(id: string, change: Partial<StyleReference>) {
     updateData((current) => ({ ...current, styleReferences: current.styleReferences.map((item) => item.id === id ? { ...item, ...change, updatedAt: NOW() } : item) }));
@@ -307,6 +357,7 @@ function StylePage({ data, updateData, isExample }: { data: WorkspaceData; updat
 
   return <>
     <Heading index="18" eyebrow="스타일 · 무드보드" title="콘셉트에 맞는 실제 레퍼런스로 스타일을 잡아요" text="스타일 이름(미니멀, 재팬디)보다 '어떤 프로젝트의 무엇을 가져오는지'가 근거가 돼요. 레퍼런스마다 내 프로젝트와 다른 점도 함께 적어요." count={data.styleReferences.length} unit="개 레퍼런스" />
+    {!isExample && <Steps steps={steps} />}
     <div className="toolbar">
       <label className="field inline-field"><span>콘셉트</span><select value={concept?.id ?? ""} onChange={(event) => setConceptId(event.target.value)}>{data.designConcepts.length ? data.designConcepts.map((item) => <option key={item.id} value={item.id}>{item.title}</option>) : <option value="">콘셉트 없음</option>}</select></label>
     </div>
@@ -358,8 +409,8 @@ function StylePage({ data, updateData, isExample }: { data: WorkspaceData; updat
   </>;
 }
 
-export default function SpacePage({ module, data, updateData, isExample }: { module: "program" | "concept" | "style"; data: WorkspaceData; updateData: Update; isExample: boolean }) {
-  if (module === "program") return <ProgramPage data={data} updateData={updateData} isExample={isExample} />;
-  if (module === "concept") return <ConceptPage data={data} updateData={updateData} isExample={isExample} />;
-  return <StylePage data={data} updateData={updateData} isExample={isExample} />;
+export default function SpacePage({ module, data, updateData, isExample, onGo }: { module: "program" | "concept" | "style"; data: WorkspaceData; updateData: Update; isExample: boolean; onGo: Go }) {
+  if (module === "program") return <ProgramPage data={data} updateData={updateData} isExample={isExample} onGo={onGo} />;
+  if (module === "concept") return <ConceptPage data={data} updateData={updateData} isExample={isExample} onGo={onGo} />;
+  return <StylePage data={data} updateData={updateData} isExample={isExample} onGo={onGo} />;
 }
